@@ -1588,7 +1588,7 @@
                         <!-- Custom styled Excel Upload drop-area trigger -->
                         <button @click="triggerExcelUpload()" class="bg-gradient-to-r from-emerald-600 to-green-500 hover:from-emerald-700 hover:to-green-600 text-white px-4 py-2.5 rounded-xl text-sm font-semibold flex items-center gap-2 transition-all shadow-md shadow-emerald-600/10 hover:shadow-lg">
                             <i class="fa-solid fa-file-arrow-up"></i>
-                            <span>رفع كشف الإكسل [الاسم | المادة | التخصص | الهاتف | الكنترول | معلم أول]</span>
+                            <span>رفع كشف الإكسل [الاسم | التخصص | رقم الهاتف]</span>
                         </button>
                         <!-- Hidden File Input -->
                         <input type="file" id="excel-file-picker" class="hidden" accept=".xlsx, .xls, .csv" @change="simulateExcelParsing($event)">
@@ -1695,7 +1695,7 @@
                         </div>
                         <div class="text-xs">
                             <span class="font-extrabold text-slate-700 dark:text-slate-300 block mb-0.5">البنية المتوافقة مع كشف الإكسل:</span>
-                            <span class="text-slate-500">العمود الأول: الاسم رباعي | العمود الثاني: المادة | العمود الثالث: التخصص، ثم رقم الهاتف (مثال: +9689xxxxxxx)</span>
+                            <span class="text-slate-500">يقرأ البرنامج ثلاثة أعمدة فقط: الاسم | التخصص | رقم الهاتف (مثال: 9xxxxxxx). المادة والكنترول والمعلم الأول تُحدد يدويًا من «تعديل».</span>
                         </div>
                     </div>
                     <div class="text-[10px] bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 font-bold px-3 py-1.5 rounded-lg">
@@ -1736,7 +1736,7 @@
                                     <td class="px-4 py-3 font-mono text-xs text-slate-500" x-text="index + 1"></td>
                                     <td class="px-4 py-3 font-semibold text-slate-900 dark:text-white" x-text="teacher.name"></td>
                                     <td class="px-4 py-3">
-                                        <span class="px-2.5 py-0.5 rounded-full text-xs font-semibold bg-slate-100 text-slate-800 dark:bg-slate-700 dark:text-slate-200" x-text="teacher.speciality"></span>
+                                        <span x-show="teacher.speciality" class="px-2.5 py-0.5 rounded-full text-xs font-semibold bg-slate-100 text-slate-800 dark:bg-slate-700 dark:text-slate-200" x-text="teacher.speciality"></span><button type="button" x-show="!teacher.speciality" @click="openEditTeacherModal(teacher)" class="px-2.5 py-0.5 rounded-full text-xs font-bold bg-amber-100 text-amber-800 hover:bg-amber-200 dark:bg-amber-900/30 dark:text-amber-200">حدد المادة</button>
                                     </td>
                                     <td class="px-4 py-3">
                                         <span class="px-2.5 py-0.5 rounded-full text-xs font-semibold bg-cyan-50 text-cyan-800 dark:bg-cyan-900/30 dark:text-cyan-200" x-text="teacher.correctionSpeciality || teacher.speciality"></span>
@@ -3267,6 +3267,23 @@
                     return baseKey;
                 },
 
+                // استنتاج «المادة» من «التخصص» إن كان واضحًا (مثل: معلم لغة عربية ← اللغة العربية)، وإلا تبقى فارغة للتحديد اليدوي
+                subjectFromTeacherSpeciality(spec) {
+                    const norm = (v) => String(v || '').replace(/[\u064B-\u0652\u0640]/g, '').replace(/[أإآ]/g, 'ا').replace(/ة/g, 'ه').replace(/ى/g, 'ي').replace(/\s+/g, ' ').trim();
+                    const strip = (v) => norm(v).replace(/^م[عغ]لم(ه)?\s+/, '').split(' ').map(w => w.replace(/^ال/, '')).join(' ');
+                    const raw = norm(spec);
+                    if (!raw || /رئيس|كنترول|مدير|مساعد|اخصائ|معاون|خدم|حارس|سائق|عامل|مراسل|ممرض|اداري|فني|محضر|مشرف|منسق|موظف|سكرتير/.test(raw)) return '';
+                    const target = strip(spec);
+                    const list = this.specialities || [];
+                    const exact = list.find(s => strip(s) === target);
+                    if (exact) return exact;
+                    const alias = { 'تربيه اسلاميه': 'التربية الأسلامية', 'رياضه': 'الرياضة المدرسية', 'رياضه مدرسيه': 'الرياضة المدرسية', 'تربيه رياضيه': 'الرياضة المدرسية', 'موسيقي': 'المهارات الموسيقية', 'مهارات موسيقيه': 'المهارات الموسيقية', 'فنون': 'الفنون التشكيلية', 'فنون تشكيليه': 'الفنون التشكيلية', 'دراسات': 'الدراسات الاجتماعية', 'انجليزي': 'اللغة الانجليزية', 'عربي': 'اللغة العربية' };
+                    const a = alias[target];
+                    if (a) { const hit = list.find(s => strip(s) === strip(a)); return hit || a; }
+                    const tWords = target.split(' ');
+                    const partial = list.filter(s => { const w = strip(s).split(' '); return w.every(x => tWords.includes(x)) || tWords.every(x => w.includes(x)); }).sort((x, y) => strip(y).length - strip(x).length)[0];
+                    return partial || '';
+                },
                 getDefaultTeacherSpeciality(subject) {
                     const value = String(subject || '').trim();
                     if (!value) return '';
@@ -3313,7 +3330,7 @@
                             inControl: !!t.inControl,
                             isFirstTeacher: !!(t.isFirstTeacher || t.firstTeacher || t.headTeacher || t.isHeadTeacher)
                         };
-                    }).filter(t => t.name && t.speciality) : [];
+                    }).filter(t => t.name) : [];
                 },
 
                 normalizeSchoolClasses(list) {
@@ -3457,27 +3474,38 @@
 
 
                 // ===== جدول الاختبارات الرسمي: الفصل الثاني - الدور الأول 2025/2026 (يُضاف مرة واحدة للتجربة) =====
-                officialScheduleSeedKey: 'oman_2026_s2_r1_v1',
-                officialSchedulePlan: [{"date": "2026-06-01", "period": "08:00 ص", "subject": "الرياضيات", "duration": 1.5, "grades": ["5", "6", "7", "8", "9"]}, {"date": "2026-06-01", "period": "08:00 ص", "subject": "الرياضيات", "duration": 2.5, "grades": ["10", "11"]}, {"date": "2026-06-02", "period": "08:00 ص", "subject": "التربية الأسلامية", "duration": 2, "grades": ["5", "6", "7", "8"]}, {"date": "2026-06-02", "period": "08:00 ص", "subject": "اللغة الانجليزية", "duration": 2, "grades": ["9"]}, {"date": "2026-06-02", "period": "08:00 ص", "subject": "اللغة الانجليزية", "duration": 2.5, "grades": ["10", "11"]}, {"date": "2026-06-02", "period": "11:00 ص", "subject": "الرياضة المدرسية", "duration": 2, "grades": ["11"]}, {"date": "2026-06-02", "period": "11:00 ص", "subject": "الفنون التشكيلية", "duration": 2, "grades": ["11"]}, {"date": "2026-06-02", "period": "11:00 ص", "subject": "المهارات الموسيقية", "duration": 2, "grades": ["11"]}, {"date": "2026-06-03", "period": "08:00 ص", "subject": "الكيمياء", "duration": 1.5, "grades": ["9"]}, {"date": "2026-06-03", "period": "08:00 ص", "subject": "الكيمياء", "duration": 2, "grades": ["10"]}, {"date": "2026-06-03", "period": "08:00 ص", "subject": "الكيمياء", "duration": 2.5, "grades": ["11"]}, {"date": "2026-06-03", "period": "08:00 ص", "subject": "اللغة الانجليزية", "duration": 1.5, "grades": ["5", "6"]}, {"date": "2026-06-03", "period": "08:00 ص", "subject": "اللغة الانجليزية", "duration": 2, "grades": ["7", "8"]}, {"date": "2026-06-03", "period": "11:00 ص", "subject": "الجغرافيا الاقتصادية", "duration": 2, "grades": ["11"]}, {"date": "2026-06-04", "period": "08:00 ص", "subject": "اللغة العربية", "duration": 2, "grades": ["5", "6", "7", "8", "9"]}, {"date": "2026-06-04", "period": "08:00 ص", "subject": "اللغة العربية", "duration": 3, "grades": ["10", "11"]}, {"date": "2026-06-07", "period": "08:00 ص", "subject": "العلوم", "duration": 1.5, "grades": ["5", "6", "7", "8"]}, {"date": "2026-06-07", "period": "08:00 ص", "subject": "الفيزياء", "duration": 1.5, "grades": ["9"]}, {"date": "2026-06-07", "period": "08:00 ص", "subject": "الفيزياء", "duration": 2, "grades": ["10"]}, {"date": "2026-06-07", "period": "08:00 ص", "subject": "الفيزياء", "duration": 2.5, "grades": ["11"]}, {"date": "2026-06-07", "period": "11:00 ص", "subject": "التاريخ", "duration": 2, "grades": ["11"]}, {"date": "2026-06-07", "period": "11:00 ص", "subject": "الرياضة المدرسية", "duration": 2, "grades": ["12"]}, {"date": "2026-06-08", "period": "08:00 ص", "subject": "التربية الأسلامية", "duration": 2, "grades": ["9", "10", "11"]}, {"date": "2026-06-08", "period": "08:00 ص", "subject": "الدراسات الاجتماعية", "duration": 1.5, "grades": ["5", "6", "7", "8"]}, {"date": "2026-06-08", "period": "10:30 ص", "subject": "الفنون التشكيلية", "duration": 2, "grades": ["12"]}, {"date": "2026-06-08", "period": "10:30 ص", "subject": "المهارات الموسيقية", "duration": 2, "grades": ["12"]}, {"date": "2026-06-09", "period": "08:00 ص", "subject": "الاحياء", "duration": 1.5, "grades": ["9"]}, {"date": "2026-06-09", "period": "08:00 ص", "subject": "الاحياء", "duration": 2, "grades": ["10"]}, {"date": "2026-06-09", "period": "08:00 ص", "subject": "الاحياء", "duration": 2.5, "grades": ["11"]}, {"date": "2026-06-10", "period": "08:00 ص", "subject": "الدراسات الاجتماعية", "duration": 1.5, "grades": ["9"]}, {"date": "2026-06-10", "period": "08:00 ص", "subject": "الدراسات الاجتماعية", "duration": 2, "grades": ["10"]}, {"date": "2026-06-10", "period": "08:00 ص", "subject": "الدراسات الاجتماعية (هذا وطني)", "duration": 2, "grades": ["11"]}, {"date": "2026-06-11", "period": "08:00 ص", "subject": "العلوم البيئية", "duration": 2.5, "grades": ["11"]}],
+                officialScheduleSeedKey: 'oman_2026_s1_r1_v1',
+                officialSchedulePlan: [{"date": "2026-12-20", "period": "08:00 ص", "subject": "الرياضيات", "duration": 1.5, "grades": ["5", "6", "7", "8", "9"]}, {"date": "2026-12-20", "period": "08:00 ص", "subject": "الرياضيات", "duration": 2.5, "grades": ["10", "11"]}, {"date": "2026-12-21", "period": "08:00 ص", "subject": "الدراسات الاجتماعية", "duration": 1.5, "grades": ["5", "6", "7", "8", "9"]}, {"date": "2026-12-21", "period": "08:00 ص", "subject": "الدراسات الاجتماعية", "duration": 2, "grades": ["10"]}, {"date": "2026-12-21", "period": "08:00 ص", "subject": "اللغة الانجليزية", "duration": 2.5, "grades": ["11"]}, {"date": "2026-12-21", "period": "11:00 ص", "subject": "الرياضة المدرسية", "duration": 2, "grades": ["11"]}, {"date": "2026-12-21", "period": "11:00 ص", "subject": "الفنون التشكيلية", "duration": 2, "grades": ["11"]}, {"date": "2026-12-21", "period": "11:00 ص", "subject": "المهارات الموسيقية", "duration": 2, "grades": ["11"]}, {"date": "2026-12-22", "period": "08:00 ص", "subject": "التربية الأسلامية", "duration": 2, "grades": ["5", "6", "7", "8"]}, {"date": "2026-12-22", "period": "08:00 ص", "subject": "اللغة الانجليزية", "duration": 2, "grades": ["9"]}, {"date": "2026-12-22", "period": "08:00 ص", "subject": "اللغة الانجليزية", "duration": 2.5, "grades": ["10"]}, {"date": "2026-12-22", "period": "08:00 ص", "subject": "الكيمياء", "duration": 2.5, "grades": ["11"]}, {"date": "2026-12-22", "period": "11:00 ص", "subject": "الجغرافيا الاقتصادية", "duration": 2, "grades": ["11"]}, {"date": "2026-12-23", "period": "08:00 ص", "subject": "اللغة الانجليزية", "duration": 1.5, "grades": ["5", "6"]}, {"date": "2026-12-23", "period": "08:00 ص", "subject": "اللغة الانجليزية", "duration": 2, "grades": ["7", "8"]}, {"date": "2026-12-23", "period": "08:00 ص", "subject": "الكيمياء", "duration": 1.5, "grades": ["9"]}, {"date": "2026-12-23", "period": "08:00 ص", "subject": "الكيمياء", "duration": 2, "grades": ["10"]}, {"date": "2026-12-23", "period": "08:00 ص", "subject": "التربية الأسلامية", "duration": 2, "grades": ["11"]}, {"date": "2026-12-24", "period": "08:00 ص", "subject": "اللغة العربية", "duration": 2, "grades": ["5", "6", "7", "8", "9"]}, {"date": "2026-12-24", "period": "08:00 ص", "subject": "اللغة العربية", "duration": 3, "grades": ["10", "11"]}, {"date": "2026-12-27", "period": "08:00 ص", "subject": "العلوم", "duration": 1.5, "grades": ["5", "6", "7", "8"]}, {"date": "2026-12-27", "period": "08:00 ص", "subject": "الفيزياء", "duration": 1.5, "grades": ["9"]}, {"date": "2026-12-27", "period": "08:00 ص", "subject": "الفيزياء", "duration": 2, "grades": ["10"]}, {"date": "2026-12-27", "period": "08:00 ص", "subject": "الفيزياء", "duration": 2.5, "grades": ["11"]}, {"date": "2026-12-27", "period": "11:00 ص", "subject": "التاريخ", "duration": 2, "grades": ["11"]}, {"date": "2026-12-28", "period": "08:00 ص", "subject": "التربية الأسلامية", "duration": 2, "grades": ["9", "10"]}, {"date": "2026-12-28", "period": "08:00 ص", "subject": "الدراسات الاجتماعية (هذا وطني)", "duration": 2, "grades": ["11"]}, {"date": "2026-12-29", "period": "08:00 ص", "subject": "الاحياء", "duration": 1.5, "grades": ["9"]}, {"date": "2026-12-29", "period": "08:00 ص", "subject": "الاحياء", "duration": 2, "grades": ["10"]}, {"date": "2026-12-29", "period": "08:00 ص", "subject": "العلوم البيئية", "duration": 2.5, "grades": ["11"]}, {"date": "2026-12-30", "period": "08:00 ص", "subject": "الاحياء", "duration": 2.5, "grades": ["11"]}],
+                previousOfficialScheduleDates: ["2026-06-01", "2026-06-02", "2026-06-03", "2026-06-04", "2026-06-07", "2026-06-08", "2026-06-09", "2026-06-10", "2026-06-11"],
                 seedOfficialScheduleIfNeeded() {
                     try {
                         this.smartSettings = this.smartSettings || {};
                         if (this.smartSettings.officialScheduleSeed === this.officialScheduleSeedKey) return false;
                         const demoIds = [101, 102, 103];
                         const examsAreDemo = !Array.isArray(this.exams) || this.exams.length === 0 || this.exams.every(e => demoIds.includes(Number(e.id)));
-                        if (!examsAreDemo) { this.smartSettings = { ...this.smartSettings, officialScheduleSeed: this.officialScheduleSeedKey }; return false; }
+                        // الجدول الرسمي السابق (الفصل الثاني) يُستبدل بالجدول الجديد؛ أما الجداول التي أدخلتها المدرسة بنفسها فتُضاف إليها المواعيد الجديدة فقط
+                        const prevDates = new Set(this.previousOfficialScheduleDates || []);
+                        const isPreviousOfficial = Array.isArray(this.exams) && this.exams.length > 0 && this.exams.every(e => prevDates.has(String(e.date)));
+                        const appendOnly = !examsAreDemo && !isPreviousOfficial;
                         if (typeof this.ensureEightGrade12Classes === 'function') this.ensureEightGrade12Classes();
                         const idsByGrade = {};
                         ['5','6','7','8','9','10','11','12'].forEach(g => { idsByGrade[g] = this.getSortedClassesByGradeKey(g).map(c => c.id); });
-                        let nextId = 101;
-                        const exams = [];
+                        const existing = appendOnly ? (this.exams || []) : [];
+                        let nextId = Math.max(100, ...existing.map(e => Number(e.id) || 0)) + 1;
+                        const exams = [...existing];
+                        const sameExam = (e, item) => String(e.date) === item.date && this.normalizeSubjectName(e.subject) === this.normalizeSubjectName(item.subject);
                         this.officialSchedulePlan.forEach(item => {
-                            const selectedClasses = item.grades.flatMap(g => idsByGrade[g] || []);
+                            let selectedClasses = item.grades.flatMap(g => idsByGrade[g] || []);
+                            if (appendOnly) {
+                                const covered = new Set(existing.filter(e => sameExam(e, item)).flatMap(e => e.selectedClasses || []).map(String));
+                                selectedClasses = selectedClasses.filter(id => !covered.has(String(id)));
+                            }
                             if (!selectedClasses.length) return;
                             exams.push({ id: nextId++, date: item.date, period: item.period, subject: item.subject, duration: item.duration, observersNeeded: 1, selectedClasses });
                         });
+                        exams.sort((x, y) => String(x.date).localeCompare(String(y.date)) || String(x.period).localeCompare(String(y.period)));
                         this.exams = exams;
-                        this.assignments = [];
+                        if (!appendOnly) this.assignments = [];
                         this.selectedDailyExamId = exams.length ? exams[0].id : null;
                         // أعداد تجريبية لطلبة المواد المهارية في الثاني عشر إذا كانت فارغة (عدّلها من شاشة المواد الاختيارية للصف الثاني عشر)
                         if (typeof this.ensureAllGrade12OptionalRows === 'function') this.ensureAllGrade12OptionalRows();
@@ -4032,24 +4060,26 @@
                             const imported = [];
                             const missingRows = [];
 
+                            // يقرأ من الملف ثلاثة أعمدة فقط: الاسم، التخصص، رقم الهاتف — والباقي (المادة، الكنترول، معلم أول) يُعد يدويًا
+                            const nameKey = (v) => String(v || '').replace(/[\u064B-\u0652\u0640]/g, '').replace(/[أإآ]/g, 'ا').replace(/ة/g, 'ه').replace(/ى/g, 'ي').replace(/\s+/g, ' ').trim();
+                            const existingByName = new Map((this.teachers || []).map(t => [nameKey(t.name), t]));
                             rows.forEach((row, idx) => {
-                                const name = String(getByHeaders(row, ['الاسم', 'اسم المعلم', 'المعلم', 'name', 'teacher', 'teacher name'])).trim();
-                                const subjectValue = String(getByHeaders(row, ['المادة', 'مادة', 'المادة الدراسية', 'subject', 'teaching subject'])).trim();
-                                const speciality = String(subjectValue || getByHeaders(row, ['التخصص', 'speciality', 'specialty'])).trim();
-                                const correctionSpeciality = String(getByHeaders(row, ['تخصص التصحيح', 'التخصص', 'التخصص الخاص', 'القسم', 'الاختصاص', 'department', 'major', 'correction speciality', 'correction subject']) || getByHeaders(row, ['التخصص', 'speciality', 'specialty']) || speciality).trim();
-                                const phone = cleanPhone(getByHeaders(row, ['رقم الهاتف', 'الهاتف', 'الجوال', 'رقم الجوال', 'phone', 'mobile']));
-                                const control = getByHeaders(row, ['الكنترول', 'كنترول', 'عضو الكنترول', 'control', 'incontrol']);
-                                const firstTeacher = getByHeaders(row, ['معلم أول', 'المعلم الأول', 'اول', 'أول', 'رئيس تخصص', 'رئيس اللجنة', 'first teacher', 'head teacher', 'isfirstteacher']);
-
-                                if (name && speciality) {
+                                const name = String(getByHeaders(row, ['الاسم', 'اسم المعلم', 'المعلم', 'اسم الموظف', 'الاسم الرباعي', 'name', 'teacher', 'teacher name'])).replace(/\s+/g, ' ').trim();
+                                const speciality = String(getByHeaders(row, ['التخصص', 'الوظيفة', 'المسمى الوظيفي', 'التخصص الوظيفي', 'المسمى', 'speciality', 'specialty', 'job', 'job title'])).replace(/\s+/g, ' ').trim();
+                                const phone = cleanPhone(getByHeaders(row, ['رقم الهاتف', 'الهاتف', 'الجوال', 'رقم الجوال', 'رقم الهاتف النقال', 'النقال', 'phone', 'mobile']));
+                                if (name) {
+                                    const old = existingByName.get(nameKey(name));
+                                    const correctionSpeciality = speciality
+                                        ? (this.specialities.some(s => s === speciality) ? this.getDefaultTeacherSpeciality(speciality) : speciality)
+                                        : (old ? old.correctionSpeciality : '');
                                     imported.push({
                                         id: Date.now() + idx,
                                         name,
-                                        speciality,
-                                        correctionSpeciality: correctionSpeciality || speciality,
-                                        phone,
-                                        inControl: isControlValue(control),
-                                        isFirstTeacher: isControlValue(firstTeacher)
+                                        speciality: (old && old.speciality) ? old.speciality : this.subjectFromTeacherSpeciality(speciality),
+                                        correctionSpeciality,
+                                        phone: phone || (old ? old.phone : ''),
+                                        inControl: old ? !!old.inControl : false,
+                                        isFirstTeacher: old ? !!old.isFirstTeacher : false
                                     });
                                 } else if (Object.values(row).some(v => String(v).trim() !== '')) {
                                     missingRows.push(idx + 2);
@@ -4057,7 +4087,7 @@
                             });
 
                             if (!imported.length) {
-                                this.showToast('لم يتم استيراد أي معلم. اجعل عناوين الأعمدة: الاسم، المادة، التخصص، رقم الهاتف، الكنترول، معلم أول.', 'error');
+                                this.showToast('لم يتم استيراد أي معلم. اجعل عناوين الأعمدة في الصف الأول: الاسم، التخصص، رقم الهاتف.', 'error');
                                 return;
                             }
 
@@ -4070,8 +4100,10 @@
                             });
 
                             this.teachers = uniqueImported.map((t, i) => ({ ...t, id: i + 1 }));
+                            this.teachers.forEach(t => { if (this.isControlHeadTeacher(t)) { t.inControl = true; if (!t.speciality) t.speciality = 'رئيس الكنترول'; } });
                             this.saveTeachers();
-                            this.showToast(`تم استيراد ${uniqueImported.length} معلماً بنجاح من ملف الإكسل.`);
+                            const needSubject = this.teachers.filter(t => !t.speciality).length;
+                            this.showToast(`تم استيراد ${uniqueImported.length} معلماً (الاسم والتخصص ورقم الهاتف).` + (needSubject ? ` حدّد المادة يدويًا لـ ${needSubject}.` : ''));
                             if (missingRows.length) {
                                 this.showToast(`تم تجاهل بعض الصفوف الناقصة: ${missingRows.slice(0, 8).join(', ')}`, 'error');
                             }
