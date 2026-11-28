@@ -3270,7 +3270,7 @@
                 // استنتاج «المادة» من «التخصص» إن كان واضحًا (مثل: معلم لغة عربية ← اللغة العربية)، وإلا تبقى فارغة للتحديد اليدوي
                 subjectFromTeacherSpeciality(spec) {
                     const norm = (v) => String(v || '').replace(/[\u064B-\u0652\u0640]/g, '').replace(/[أإآ]/g, 'ا').replace(/ة/g, 'ه').replace(/ى/g, 'ي').replace(/\s+/g, ' ').trim();
-                    const strip = (v) => norm(v).replace(/^م[عغ]لم(ه)?\s+/, '').split(' ').map(w => w.replace(/^ال/, '')).join(' ');
+                    const strip = (v) => norm(v).replace(/^م[عغ]لم(ه)?\s+/, '').replace(/^اول\s+/, '').split(' ').map(w => w.replace(/^ال/, '')).join(' ');
                     const raw = norm(spec);
                     if (!raw || /رئيس|كنترول|مدير|مساعد|اخصائ|معاون|خدم|حارس|سائق|عامل|مراسل|ممرض|اداري|فني|محضر|مشرف|منسق|موظف|سكرتير/.test(raw)) return '';
                     const target = strip(spec);
@@ -4049,11 +4049,20 @@
                                 return;
                             }
 
-                            const sheet = workbook.Sheets[firstSheetName];
-                            const rows = XLSX.utils.sheet_to_json(sheet, { defval: '', raw: false });
+                            // البحث عن صف العناوين (قد لا يكون الصف الأول، مثل كشوف الوزارة التي تبدأ بالشعار والعنوان) في كل أوراق الملف
+                            const nameHeaders = ['الاسم', 'اسم المعلم', 'المعلم', 'اسم الموظف', 'الاسم الرباعي', 'name', 'teacher', 'teacher name'].map(normalizeHeader);
+                            let rows = [];
+                            for (const sn of workbook.SheetNames) {
+                                const grid = XLSX.utils.sheet_to_json(workbook.Sheets[sn], { header: 1, defval: '', raw: false, blankrows: false });
+                                const hIdx = grid.findIndex((r, i) => i < 40 && (r || []).some(c => nameHeaders.includes(normalizeHeader(c))));
+                                if (hIdx < 0) continue;
+                                const headers = grid[hIdx].map((c, i) => String(c || '').trim() || ('col' + i));
+                                rows = grid.slice(hIdx + 1).map(r => { const o = {}; headers.forEach((k, i) => { o[k] = (r || [])[i] ?? ''; }); return o; });
+                                break;
+                            }
 
                             if (!rows.length) {
-                                this.showToast('لم يتم العثور على بيانات داخل الملف. تأكد أن الصف الأول يحتوي على العناوين.', 'error');
+                                this.showToast('لم يتم العثور على عمود «الاسم» في الملف. تأكد أن الكشف يحتوي على عناوين: الاسم، التخصص، رقم الهاتف.', 'error');
                                 return;
                             }
 
