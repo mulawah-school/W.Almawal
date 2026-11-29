@@ -290,23 +290,45 @@
             return makeQuerySnap(docs, docs.map(doc => ({ type: 'added', doc })));
         }
         // متابعة التغييرات بين الأجهزة: فحص دوري خفيف (يتوقف عندما تكون الصفحة مخفية)
+        // مستند اليوم يُفحص كل 3 ثوانٍ (طلب خفيف)، وعند تغيّره تُجلب التواقيع فورًا — فيظهر توقيع المعلم في جهاز الإدارة خلال ثوانٍ بدون تحديث الصفحة
+        const FAST_POLL_MS = 3000;
+        const liveListeners = new Set();
+        const isLiveDayDocPath = (p) => /(^|\/)exam_records\/[^/]+$/.test(String(p || ''));
+        function kickLiveListeners(prefix, delays = [0, 2500]) {
+            liveListeners.forEach(l => {
+                if (String(l.path).indexOf(prefix) === 0) delays.forEach(d => setTimeout(() => l.kick(), d));
+            });
+        }
+        document.addEventListener('visibilitychange', () => {
+            if (document.visibilityState === 'visible') liveListeners.forEach(l => l.kick());
+        });
         function onSnapshot(ref, next, onError) {
             let stopped = false;
             let timer = null;
             let lastRev = null;
             let collState = null;
             let errorShown = false;
+            let running = false;
+            let again = false;
+            const fast = ref.type === 'doc' && isLiveDayDocPath(ref.path);
             const tick = async () => {
                 if (stopped) return;
+                if (running) { again = true; return; }
+                clearTimeout(timer);
                 if (document.visibilityState === 'hidden' && (lastRev !== null || collState)) { schedule(); return; }
+                running = true;
                 try {
                     if (ref.type === 'doc') {
-                        const before = knownDocs.get(ref.path);
+                        if (fast) { const c = knownDocs.get(ref.path); if (c) c.at = 0; }
                         const snap = await getDoc(ref);
                         const now = knownDocs.get(ref.path);
                         const rev = now ? now.rev : 0;
-                        if (!stopped && (lastRev === null || rev !== lastRev)) { lastRev = rev; next(snap); }
-                        void before;
+                        if (!stopped && (lastRev === null || rev !== lastRev)) {
+                            const changed = lastRev !== null;
+                            lastRev = rev;
+                            next(snap);
+                            if (fast && changed) kickLiveListeners(ref.path + "/signatures", [0, 2500, 6000]);
+                        }
                     } else {
                         const prev = collState;
                         const map = await listCollection(ref, prev);
@@ -326,11 +348,15 @@
                     console.warn('تعذر تحديث البيانات من السحابة', e);
                     if (!errorShown && typeof onError === 'function') { errorShown = true; try { onError(e); } catch (_) {} }
                 }
+                running = false;
+                if (again && !stopped) { again = false; tick(); return; }
                 schedule();
             };
-            const schedule = () => { if (!stopped) timer = setTimeout(tick, CLOUD_POLL_MS); };
+            const schedule = () => { if (!stopped) { clearTimeout(timer); timer = setTimeout(tick, fast ? FAST_POLL_MS : CLOUD_POLL_MS); } };
+            const entry = { path: ref.path, kick: () => { if (!stopped) tick(); } };
+            liveListeners.add(entry);
             tick();
-            return () => { stopped = true; clearTimeout(timer); };
+            return () => { stopped = true; clearTimeout(timer); liveListeners.delete(entry); };
         }
 
         const AUTH_LAST_ACTIVITY_KEY = 'control_auth_last_activity_v1';
