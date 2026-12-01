@@ -2455,31 +2455,54 @@
                     <h3 class="text-sm font-extrabold text-slate-700 dark:text-slate-200 mb-4 uppercase tracking-wider"><i class="fa-solid fa-sliders text-primary-500 ml-1"></i> إعدادات التوزيع وحساب الساعات</h3>
                     
                     <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
-                        <!-- Unified Floor Observers Counter Selector -->
+                        <div class="md:col-span-2 text-xs font-extrabold text-emerald-700 dark:text-emerald-400 -mb-3"><i class="fa-solid fa-sun ml-1"></i> الفترة الأولى</div>
                         <div>
-                            <label class="block text-xs font-bold text-slate-500 mb-2">عدد مراقبي الدور في كل فترة امتحان</label>
+                            <label class="block text-xs font-bold text-slate-500 mb-2">عدد مراقبي الدور — الفترة الأولى</label>
                             <div class="flex items-center gap-3 bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl p-2 w-full shadow-sm">
-                                <button type="button" @click="if(smartSettings.floorObservers > 0) { smartSettings.floorObservers--; saveAppData(); runSmartDistribution(true); }" class="w-10 h-10 flex items-center justify-center bg-slate-100 dark:bg-slate-700 hover:bg-slate-200 dark:hover:bg-slate-600 text-slate-800 dark:text-white rounded-lg transition-colors font-bold text-lg select-none">-</button>
+                                <button type="button" @click="smartSettings.floorObservers = Math.max(0, (Number.isFinite(parseInt(smartSettings.floorObservers)) ? parseInt(smartSettings.floorObservers) : 1) - 1); saveAppData(); runSmartDistribution(true);" class="w-10 h-10 flex items-center justify-center bg-slate-100 dark:bg-slate-700 hover:bg-slate-200 dark:hover:bg-slate-600 text-slate-800 dark:text-white rounded-lg transition-colors font-bold text-lg select-none">-</button>
                                 <div class="flex-1 text-center flex items-center justify-center gap-2">
                                     <i class="fa-solid fa-users-viewfinder text-primary-500 text-lg"></i>
-                                    <span class="font-extrabold text-lg text-slate-800 dark:text-white font-mono" x-text="1"></span>
+                                    <span class="font-extrabold text-lg text-slate-800 dark:text-white font-mono" x-text="Number.isFinite(parseInt(smartSettings.floorObservers)) ? parseInt(smartSettings.floorObservers) : 1"></span>
                                     <span class="text-xs text-slate-400">مراقب دور</span>
                                 </div>
-                                <button type="button" @click="if(smartSettings.floorObservers < 5) { smartSettings.floorObservers++; saveAppData(); runSmartDistribution(true); }" class="w-10 h-10 flex items-center justify-center bg-slate-100 dark:bg-slate-700 hover:bg-slate-200 dark:hover:bg-slate-600 text-slate-800 dark:text-white rounded-lg transition-colors font-bold text-lg select-none">+</button>
+                                <button type="button" @click="smartSettings.floorObservers = Math.min(5, (Number.isFinite(parseInt(smartSettings.floorObservers)) ? parseInt(smartSettings.floorObservers) : 1) + 1); saveAppData(); runSmartDistribution(true);" class="w-10 h-10 flex items-center justify-center bg-slate-100 dark:bg-slate-700 hover:bg-slate-200 dark:hover:bg-slate-600 text-slate-800 dark:text-white rounded-lg transition-colors font-bold text-lg select-none">+</button>
                             </div>
                         </div>
-
-                        <!-- Unified Standby Observers Counter Selector -->
                         <div>
-                            <label class="block text-xs font-bold text-slate-500 mb-2">عدد مراقبي الاحتياط العام لكل فترة</label>
+                            <label class="block text-xs font-bold text-slate-500 mb-2">عدد مراقبي الاحتياط — الفترة الأولى</label>
                             <div class="flex items-center gap-3 bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl p-2 w-full shadow-sm">
-                                <button type="button" @click="if(smartSettings.backupObservers > 0) { smartSettings.backupObservers--; saveAppData(); runSmartDistribution(true); }" class="w-10 h-10 flex items-center justify-center bg-slate-100 dark:bg-slate-700 hover:bg-slate-200 dark:hover:bg-slate-600 text-slate-800 dark:text-white rounded-lg transition-colors font-bold text-lg select-none">-</button>
+                                <button type="button" @click="smartSettings.backupObservers = Math.max(0, (Number.isFinite(parseInt(smartSettings.backupObservers)) ? parseInt(smartSettings.backupObservers) : 2) - 1); saveAppData(); runSmartDistribution(true);" class="w-10 h-10 flex items-center justify-center bg-slate-100 dark:bg-slate-700 hover:bg-slate-200 dark:hover:bg-slate-600 text-slate-800 dark:text-white rounded-lg transition-colors font-bold text-lg select-none">-</button>
                                 <div class="flex-1 text-center flex items-center justify-center gap-2">
                                     <i class="fa-solid fa-circle-exclamation text-primary-500 text-lg"></i>
-                                    <span class="font-extrabold text-lg text-slate-800 dark:text-white font-mono" x-text="2"></span>
+                                    <span class="font-extrabold text-lg text-slate-800 dark:text-white font-mono" x-text="Number.isFinite(parseInt(smartSettings.backupObservers)) ? parseInt(smartSettings.backupObservers) : 2"></span>
                                     <span class="text-xs text-slate-400">احتياطي</span>
                                 </div>
-                                <button type="button" @click="if(smartSettings.backupObservers < 5) { smartSettings.backupObservers++; saveAppData(); runSmartDistribution(true); }" class="w-10 h-10 flex items-center justify-center bg-slate-100 dark:bg-slate-700 hover:bg-slate-200 dark:hover:bg-slate-600 text-slate-800 dark:text-white rounded-lg transition-colors font-bold text-lg select-none">+</button>
+                                <button type="button" @click="smartSettings.backupObservers = Math.min(5, (Number.isFinite(parseInt(smartSettings.backupObservers)) ? parseInt(smartSettings.backupObservers) : 2) + 1); saveAppData(); runSmartDistribution(true);" class="w-10 h-10 flex items-center justify-center bg-slate-100 dark:bg-slate-700 hover:bg-slate-200 dark:hover:bg-slate-600 text-slate-800 dark:text-white rounded-lg transition-colors font-bold text-lg select-none">+</button>
+                            </div>
+                        </div>
+                        <div class="md:col-span-2 text-xs font-extrabold text-indigo-700 dark:text-indigo-400 -mb-3 mt-2"><i class="fa-solid fa-cloud-sun ml-1"></i> الفترة الثانية (تُطبَّق فقط في الأيام التي فيها فترة ثانية)</div>
+                        <div>
+                            <label class="block text-xs font-bold text-slate-500 mb-2">عدد مراقبي الدور — الفترة الثانية</label>
+                            <div class="flex items-center gap-3 bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl p-2 w-full shadow-sm">
+                                <button type="button" @click="smartSettings.floorObservers2 = Math.max(0, (Number.isFinite(parseInt(smartSettings.floorObservers2)) ? parseInt(smartSettings.floorObservers2) : 1) - 1); saveAppData(); runSmartDistribution(true);" class="w-10 h-10 flex items-center justify-center bg-slate-100 dark:bg-slate-700 hover:bg-slate-200 dark:hover:bg-slate-600 text-slate-800 dark:text-white rounded-lg transition-colors font-bold text-lg select-none">-</button>
+                                <div class="flex-1 text-center flex items-center justify-center gap-2">
+                                    <i class="fa-solid fa-users-viewfinder text-primary-500 text-lg"></i>
+                                    <span class="font-extrabold text-lg text-slate-800 dark:text-white font-mono" x-text="Number.isFinite(parseInt(smartSettings.floorObservers2)) ? parseInt(smartSettings.floorObservers2) : 1"></span>
+                                    <span class="text-xs text-slate-400">مراقب دور</span>
+                                </div>
+                                <button type="button" @click="smartSettings.floorObservers2 = Math.min(5, (Number.isFinite(parseInt(smartSettings.floorObservers2)) ? parseInt(smartSettings.floorObservers2) : 1) + 1); saveAppData(); runSmartDistribution(true);" class="w-10 h-10 flex items-center justify-center bg-slate-100 dark:bg-slate-700 hover:bg-slate-200 dark:hover:bg-slate-600 text-slate-800 dark:text-white rounded-lg transition-colors font-bold text-lg select-none">+</button>
+                            </div>
+                        </div>
+                        <div>
+                            <label class="block text-xs font-bold text-slate-500 mb-2">عدد مراقبي الاحتياط — الفترة الثانية</label>
+                            <div class="flex items-center gap-3 bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl p-2 w-full shadow-sm">
+                                <button type="button" @click="smartSettings.backupObservers2 = Math.max(0, (Number.isFinite(parseInt(smartSettings.backupObservers2)) ? parseInt(smartSettings.backupObservers2) : 2) - 1); saveAppData(); runSmartDistribution(true);" class="w-10 h-10 flex items-center justify-center bg-slate-100 dark:bg-slate-700 hover:bg-slate-200 dark:hover:bg-slate-600 text-slate-800 dark:text-white rounded-lg transition-colors font-bold text-lg select-none">-</button>
+                                <div class="flex-1 text-center flex items-center justify-center gap-2">
+                                    <i class="fa-solid fa-circle-exclamation text-primary-500 text-lg"></i>
+                                    <span class="font-extrabold text-lg text-slate-800 dark:text-white font-mono" x-text="Number.isFinite(parseInt(smartSettings.backupObservers2)) ? parseInt(smartSettings.backupObservers2) : 2"></span>
+                                    <span class="text-xs text-slate-400">احتياطي</span>
+                                </div>
+                                <button type="button" @click="smartSettings.backupObservers2 = Math.min(5, (Number.isFinite(parseInt(smartSettings.backupObservers2)) ? parseInt(smartSettings.backupObservers2) : 2) + 1); saveAppData(); runSmartDistribution(true);" class="w-10 h-10 flex items-center justify-center bg-slate-100 dark:bg-slate-700 hover:bg-slate-200 dark:hover:bg-slate-600 text-slate-800 dark:text-white rounded-lg transition-colors font-bold text-lg select-none">+</button>
                             </div>
                         </div>
                     </div>
@@ -2610,14 +2633,17 @@
                                 </div>
                             </div>
 
-                            <!-- جدول كشف المراقبة اليومية -->
+                            <!-- جدول كشف المراقبة اليومية (مفصول حسب الفترة) -->
+                            <template x-for="sec in getDailyPeriodSections(getSelectedDailyDate())" :key="sec.key">
+                            <div class="mb-6">
                             <div class="overflow-hidden rounded-xl border border-slate-200 dark:border-slate-700">
-                                <div class="bg-emerald-50 dark:bg-emerald-950/30 px-4 py-3 border-b border-slate-200 dark:border-slate-700 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
+                                <div class="px-4 py-3 border-b border-slate-200 dark:border-slate-700 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2" :class="sec.label === 'الفترة الأولى' ? 'bg-emerald-50 dark:bg-emerald-950/30' : 'bg-indigo-50 dark:bg-indigo-950/30'">
                                     <h4 class="font-extrabold text-sm text-slate-900 dark:text-white flex items-center gap-2">
-                                        <i class="fa-solid fa-table-list text-emerald-600"></i>
-                                        كشف المراقبة اليومية الموحّد
+                                        <i class="fa-solid fa-table-list" :class="sec.label === 'الفترة الأولى' ? 'text-emerald-600' : 'text-indigo-600'"></i>
+                                        <span>كشف المراقبة اليومية — </span><span x-text="sec.label"></span>
+                                        <span class="text-[11px] font-bold text-slate-500" x-text="'(تبدأ ' + sec.startText + ')'"></span>
                                     </h4>
-                                    <span class="text-[11px] text-slate-500 dark:text-slate-400">كل فترة بمراقب مستقل، ولا يراقب المعلم أكثر من فترة في اليوم، والاحتياط ومراقب الدور ثابتان لليوم كاملًا.</span>
+                                    <span class="text-[11px] text-slate-500 dark:text-slate-400">كل فترة بمراقب مستقل، ولا يراقب المعلم أكثر من فترة في اليوم.</span>
                                 </div>
                                 <div class="overflow-x-auto">
                                     <table class="w-full text-right text-xs border-collapse">
@@ -2627,58 +2653,75 @@
                                                 <th class="px-3 py-2 border border-slate-200 dark:border-slate-700 font-extrabold">رقم القاعة</th>
                                                 <th class="px-3 py-2 border border-slate-200 dark:border-slate-700 font-extrabold">الصف</th>
                                                 <th class="px-3 py-2 border border-slate-200 dark:border-slate-700 font-extrabold">المادة</th>
-                                                <th class="px-3 py-2 border border-slate-200 dark:border-slate-700 font-extrabold">المعلم المراقب</th>
-                                                <th class="px-3 py-2 border border-slate-200 dark:border-slate-700 font-extrabold no-print min-w-[180px]">تعديل المراقب</th>
+                                                <th class="px-3 py-2 border border-slate-200 dark:border-slate-700 font-extrabold">المعلمون المراقبون</th>
+                                                <th class="px-3 py-2 border border-slate-200 dark:border-slate-700 font-extrabold no-print min-w-[200px]">تعديل المراقب</th>
                                                 <th class="px-3 py-2 border border-slate-200 dark:border-slate-700 font-extrabold no-print">إرسال</th>
                                             </tr>
                                         </thead>
                                         <tbody>
-                                            <template x-for="(row, idx) in getDailyScheduleRows(getSelectedDailyDate())" :key="row.id">
-                                                <tr class="bg-white dark:bg-slate-800 hover:bg-slate-50 dark:hover:bg-slate-900/50">
+                                            <template x-for="(row, idx) in sec.rows" :key="row.id">
+                                                <tr class="bg-white dark:bg-slate-800 hover:bg-slate-50 dark:hover:bg-slate-900/50 align-top">
                                                     <td class="px-3 py-2 border border-slate-200 dark:border-slate-700 text-center font-bold" x-text="idx + 1"></td>
                                                     <td class="px-3 py-2 border border-slate-200 dark:border-slate-700 font-bold" x-text="row.committeeName"></td>
                                                     <td class="px-3 py-2 border border-slate-200 dark:border-slate-700" x-text="row.className"></td>
                                                     <td class="px-3 py-2 border border-slate-200 dark:border-slate-700" x-text="row.subjectText"></td>
-                                                    <td class="px-3 py-2 border border-slate-200 dark:border-slate-700 font-bold" x-text="row.teacherName"></td>
-                                                    <td class="px-3 py-2 border border-slate-200 dark:border-slate-700 no-print">
-                                                        <div x-show="row.assignment" class="space-y-1.5">
-                                                            <select :value="row.assignment.teacherId" @change="updateAssignmentTeacher(row.assignment.id, $event.target.value); $event.target.blur()" class="w-full px-2 py-1.5 rounded-md border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-[11px] focus:outline-none focus:ring-1 focus:ring-primary-500">
-                                                                <option value="">اختر المعلم المتاح</option>
-                                                                <template x-for="teacher in getAvailableReplacementTeachersForAssignment(row.assignment.id)" :key="'edit-observer-' + row.id + '-' + teacher.id">
-                                                                    <option :value="teacher.id" x-text="teacher.name + (teacher.speciality ? ' - ' + teacher.speciality : '')"></option>
+                                                    <td class="px-3 py-2 border border-slate-200 dark:border-slate-700 font-bold">
+                                                        <template x-if="row.assignments.length">
+                                                            <div class="space-y-1">
+                                                                <template x-for="(as, ai) in row.assignments" :key="'nm-' + as.id">
+                                                                    <div class="flex items-center gap-1.5"><span class="inline-flex items-center justify-center w-4 h-4 rounded-full bg-slate-100 dark:bg-slate-700 text-[9px]" x-show="row.assignments.length > 1" x-text="ai + 1"></span><span x-text="as.teacherName"></span></div>
                                                                 </template>
-                                                            </select>
-                                                            <select @change="swapAssignmentTeachers(row.assignment.id, $event.target.value); $event.target.value = ''" class="w-full px-2 py-1.5 rounded-md border border-amber-200 dark:border-amber-800 bg-amber-50 dark:bg-amber-950/30 text-[11px] focus:outline-none focus:ring-1 focus:ring-amber-500">
-                                                                <option value="">تبديل مع قاعة أخرى</option>
-                                                                <template x-for="target in getSwapTargetsForAssignment(row.assignment.id)" :key="'swap-observer-' + row.id + '-' + target.id">
-                                                                    <option :value="target.id" x-text="target.label"></option>
-                                                                </template>
-                                                            </select>
-                                                            <p class="text-[10px] text-slate-500 dark:text-slate-400">القائمة تخفي المعلم الموجود في قاعة أخرى لنفس التاريخ والفترة.</p>
-                                                        </div>
-                                                        <span x-show="!row.assignment" class="text-[11px] text-slate-400">—</span>
+                                                            </div>
+                                                        </template>
+                                                        <span x-show="!row.assignments.length" class="text-slate-400">لم يتم التوزيع</span>
                                                     </td>
                                                     <td class="px-3 py-2 border border-slate-200 dark:border-slate-700 no-print">
-                                                        <button x-show="row.assignment" @click="sendWhatsAppNotification(row.assignment)" class="bg-green-600 hover:bg-green-700 text-white text-[11px] px-2.5 py-1.5 rounded-md inline-flex items-center gap-1.5 transition-all">
-                                                            <i class="fa-brands fa-whatsapp text-sm"></i>
-                                                            <span>واتساب</span>
-                                                        </button>
+                                                        <div class="space-y-2">
+                                                            <template x-for="as in row.assignments" :key="'ed-' + as.id">
+                                                                <div class="space-y-1" :class="row.assignments.length > 1 ? 'pb-2 border-b border-dashed border-slate-200 dark:border-slate-700 last:border-0 last:pb-0' : ''">
+                                                                    <div x-show="row.assignments.length > 1" class="text-[10px] font-bold text-slate-500" x-text="'بدل: ' + as.teacherName"></div>
+                                                                    <select :value="as.teacherId" @change="updateAssignmentTeacher(as.id, $event.target.value); $event.target.blur()" class="w-full px-2 py-1.5 rounded-md border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-[11px] focus:outline-none focus:ring-1 focus:ring-primary-500">
+                                                                        <option value="">اختر المعلم المتاح</option>
+                                                                        <template x-for="teacher in getAvailableReplacementTeachersForAssignment(as.id)" :key="'edit-observer-' + as.id + '-' + teacher.id">
+                                                                            <option :value="teacher.id" x-text="teacher.name + (teacher.speciality ? ' - ' + teacher.speciality : '')"></option>
+                                                                        </template>
+                                                                    </select>
+                                                                    <select @change="swapAssignmentTeachers(as.id, $event.target.value); $event.target.value = ''" class="w-full px-2 py-1.5 rounded-md border border-amber-200 dark:border-amber-800 bg-amber-50 dark:bg-amber-950/30 text-[11px] focus:outline-none focus:ring-1 focus:ring-amber-500">
+                                                                        <option value="">تبديل مع قاعة أخرى</option>
+                                                                        <template x-for="target in getSwapTargetsForAssignment(as.id)" :key="'swap-observer-' + as.id + '-' + target.id">
+                                                                            <option :value="target.id" x-text="target.label"></option>
+                                                                        </template>
+                                                                    </select>
+                                                                </div>
+                                                            </template>
+                                                            <span x-show="!row.assignments.length" class="text-[11px] text-slate-400">—</span>
+                                                        </div>
+                                                    </td>
+                                                    <td class="px-3 py-2 border border-slate-200 dark:border-slate-700 no-print">
+                                                        <div class="flex flex-col gap-1.5">
+                                                            <template x-for="as in row.assignments" :key="'wa-' + as.id">
+                                                                <button @click="sendWhatsAppNotification(as)" class="bg-green-600 hover:bg-green-700 text-white text-[11px] px-2.5 py-1.5 rounded-md inline-flex items-center gap-1.5 transition-all" :title="as.teacherName">
+                                                                    <i class="fa-brands fa-whatsapp text-sm"></i>
+                                                                    <span x-text="row.assignments.length > 1 ? ('واتساب ' + (row.assignments.indexOf(as) + 1)) : 'واتساب'"></span>
+                                                                </button>
+                                                            </template>
+                                                        </div>
                                                     </td>
                                                 </tr>
                                             </template>
-                                            <tr x-show="getDailyScheduleRows(getSelectedDailyDate()).length === 0">
-                                                <td colspan="7" class="text-center py-8 text-slate-400 border border-slate-200 dark:border-slate-700">لا توجد بيانات مراقبة لهذا اليوم. يرجى تشغيل التوزيع الذكي.</td>
+                                            <tr x-show="sec.rows.length === 0">
+                                                <td colspan="7" class="text-center py-8 text-slate-400 border border-slate-200 dark:border-slate-700">لا توجد بيانات مراقبة لهذه الفترة. يرجى تشغيل التوزيع الذكي.</td>
                                             </tr>
                                         </tbody>
                                     </table>
                                 </div>
                             </div>
 
-                            <div class="grid grid-cols-1 md:grid-cols-2 gap-4 mt-6">
+                            <div class="grid grid-cols-1 md:grid-cols-2 gap-4 mt-3">
                                 <div class="border border-slate-200 dark:border-slate-700 rounded-xl p-4 bg-yellow-50/20 dark:bg-yellow-950/10">
-                                    <h4 class="font-bold text-xs text-yellow-600 dark:text-yellow-400 mb-2 uppercase tracking-wider"><i class="fa-solid fa-users-viewfinder ml-1"></i> مراقب الدور المكلف لليوم</h4>
+                                    <h4 class="font-bold text-xs text-yellow-600 dark:text-yellow-400 mb-2 tracking-wider"><i class="fa-solid fa-users-viewfinder ml-1"></i> <span>مراقب الدور — </span><span x-text="sec.label"></span></h4>
                                     <div class="space-y-2">
-                                        <template x-for="item in getDailyFloorObserversForDay(getSelectedDailyDate())" :key="item.id">
+                                        <template x-for="item in sec.floor" :key="item.id">
                                             <div class="p-2 bg-white dark:bg-slate-900 rounded border border-slate-200/50 text-xs font-semibold flex flex-col sm:flex-row sm:justify-between sm:items-center gap-2">
                                                 <div class="flex flex-col gap-1 min-w-0">
                                                     <span x-text="item.teacherName"></span>
@@ -2692,14 +2735,13 @@
                                                 </select>
                                             </div>
                                         </template>
-                                        <div x-show="getDailyFloorObserversForDay(getSelectedDailyDate()).length === 0" class="text-xs text-slate-400 py-2">لا يوجد مراقب دور أو لم يتم التوزيع بعد.</div>
+                                        <div x-show="sec.floor.length === 0" class="text-xs text-slate-400 py-2">لا يوجد مراقب دور لهذه الفترة أو لم يتم التوزيع بعد.</div>
                                     </div>
                                 </div>
-
                                 <div class="border border-slate-200 dark:border-slate-700 rounded-xl p-4 bg-orange-50/20 dark:bg-orange-950/10">
-                                    <h4 class="font-bold text-xs text-orange-600 dark:text-orange-400 mb-2 uppercase tracking-wider"><i class="fa-solid fa-circle-exclamation ml-1"></i> مراقبو الاحتياط العام لليوم</h4>
+                                    <h4 class="font-bold text-xs text-orange-600 dark:text-orange-400 mb-2 tracking-wider"><i class="fa-solid fa-circle-exclamation ml-1"></i> <span>مراقبو الاحتياط — </span><span x-text="sec.label"></span></h4>
                                     <div class="space-y-2">
-                                        <template x-for="item in getDailyBackupObserversForDay(getSelectedDailyDate())" :key="item.id">
+                                        <template x-for="item in sec.backup" :key="item.id">
                                             <div class="p-2 bg-white dark:bg-slate-900 rounded border border-slate-200/50 text-xs font-semibold flex flex-col sm:flex-row sm:justify-between sm:items-center gap-2">
                                                 <div class="flex flex-col gap-1 min-w-0">
                                                     <span x-text="item.teacherName"></span>
@@ -2713,10 +2755,12 @@
                                                 </select>
                                             </div>
                                         </template>
-                                        <div x-show="getDailyBackupObserversForDay(getSelectedDailyDate()).length === 0" class="text-xs text-slate-400 py-2">لا يوجد احتياطي مكلف أو لم يتم التوزيع بعد.</div>
+                                        <div x-show="sec.backup.length === 0" class="text-xs text-slate-400 py-2">لا يوجد احتياطي لهذه الفترة أو لم يتم التوزيع بعد.</div>
                                     </div>
                                 </div>
                             </div>
+                            </div>
+                            </template>
                         </div>
                     </template>
                     <template x-if="!getSelectedDailyExams().length">
@@ -3084,7 +3128,9 @@
                 <!-- Live Queue Checklist -->
                 <h4 class="text-xs font-bold text-slate-400 uppercase tracking-wide">قائمة التكليفات والمراقبين اليومي (${batchQueue.length} مراقب)</h4>
                 <div class="border border-slate-200 dark:border-slate-750 rounded-xl overflow-hidden divide-y divide-slate-100 dark:divide-slate-750">
-                    <template x-for="item in batchQueue" :key="item.id">
+                    <template x-for="(item, qi) in batchQueue" :key="item.id">
+                        <div>
+                        <div x-show="item.periodLabel && (qi === 0 || batchQueue[qi - 1].periodLabel !== item.periodLabel)" class="px-3 py-1.5 bg-emerald-100 dark:bg-emerald-950/40 text-emerald-800 dark:text-emerald-300 text-[11px] font-extrabold" x-text="item.periodLabel"></div>
                         <div class="p-3 bg-slate-50/50 dark:bg-slate-900/20 flex items-center justify-between text-xs transition-colors" :class="item.status === 'success' ? 'bg-green-50/20 dark:bg-green-950/5' : ''">
                             <div class="space-y-1">
                                 <div class="font-bold text-slate-800 dark:text-slate-100" x-text="item.teacherName"></div>
@@ -3096,7 +3142,8 @@
                                 <!-- Status Indicator -->
                                 <template x-if="item.status === 'idle'">
                                     <span class="text-slate-400 font-bold"><i class="fa-regular fa-clock"></i> في الانتظار</span>
-                                </template>
+                                    </div>
+                    </template>
                                 <template x-if="item.status === 'sending'">
                                     <span class="text-blue-500 font-bold flex items-center gap-1"><i class="fa-solid fa-spinner animate-spin"></i> جاري الإرسال</span>
                                 </template>
@@ -3283,7 +3330,7 @@
                 subjectRestForm: { date: '', specialities: [] },
                 teacherRestForm: { date: '', teacherIds: [], reason: '' },
                 
-                smartSettings: { floorObservers: 1, backupObservers: 2, preventRepeatSameCommittee: false },
+                smartSettings: { floorObservers: 1, backupObservers: 2, floorObservers2: 1, backupObservers2: 2, preventRepeatSameCommittee: false },
                 distributing: false,
                 distributionSuccess: false,
                 selectedDailyExamId: null,
@@ -3651,6 +3698,8 @@
                         this.smartSettings = {
                             floorObservers: 1,
                             backupObservers: 2,
+                            floorObservers2: 1,
+                            backupObservers2: 2,
                             preventRepeatSameCommittee: false,
                             ...parsed.smartSettings
                         };
@@ -5173,7 +5222,7 @@
                     const raw = String(spec || '').trim();
                     const s = raw.replace(/[أإآ]/g, 'ا').replace(/^م[عغ]لم(ة)?\s+/, '');
                     if (/رياضيات/.test(s)) return 'الرياضيات';
-                    if (/علوم|فيزياء|كيمياء|احياء/.test(s)) return 'العلوم';
+                    if (/(^|[\s(])(ال)?علوم|فيزياء|كيمياء|احياء/.test(s)) return 'العلوم'; // لا تطابق «معلومات»
                     if (/دراسات|هذا وطني|تاريخ|جغرافيا/.test(s)) return 'الدراسات الاجتماعية';
                     return s.replace(/\s+/g, ' ');
                 },
@@ -5205,8 +5254,12 @@
                     });
                     return out;
                 },
+                isNonTeachingStaff(spec) {
+                    const plain = String(spec || '').replace(/[\u064B-\u0652\u0640]/g, '').replace(/[أإآ]/g, 'ا').trim();
+                    return /رئيس|كنترول|مدير|مساعد|اخصائ|معلمين|ادار[يه]|سكرتير|مشرف|منسق|فني|محضر|مختبر|موظف|معاون|خدم|حارس|سائق|عامل|مراسل|ممرض/.test(plain);
+                },
                 isSpecialityRestricted(teacherSpec, restrictionSpec) {
-                    return !!teacherSpec && this.isSubjectSpeciality(restrictionSpec) && this.specialityMatchKey(teacherSpec) === this.specialityMatchKey(restrictionSpec);
+                    return !!teacherSpec && !this.isNonTeachingStaff(teacherSpec) && this.isSubjectSpeciality(restrictionSpec) && this.specialityMatchKey(teacherSpec) === this.specialityMatchKey(restrictionSpec);
                 },
                 specialityMatchKey(spec) {
                     return String(this.specialityGroupKey(spec) || '').split(' ').map(w => w.replace(/^ال/, '')).join(' ').replace(/ة/g, 'ه').trim();
@@ -5331,6 +5384,8 @@
                         const settings = this.smartSettings || {};
                         const FLOOR_N = Number.isFinite(parseInt(settings.floorObservers)) ? Math.max(0, parseInt(settings.floorObservers)) : 1;
                         const BACKUP_N = Number.isFinite(parseInt(settings.backupObservers)) ? Math.max(0, parseInt(settings.backupObservers)) : 2;
+                        const FLOOR_N2 = Number.isFinite(parseInt(settings.floorObservers2)) ? Math.max(0, parseInt(settings.floorObservers2)) : 1;
+                        const BACKUP_N2 = Number.isFinite(parseInt(settings.backupObservers2)) ? Math.max(0, parseInt(settings.backupObservers2)) : 2;
                         const preventRepeat = !!settings.preventRepeatSameCommittee;
                         const examById = new Map(this.exams.map(e => [String(e.id), e]));
                         const getExamById = id => examById.get(String(id));
@@ -5389,9 +5444,13 @@
                         const dayInfo = new Map();
                         sortedExams.forEach(exam => {
                             const d = exam.date || '';
-                            const di = dayInfo.get(d) || { exam, periods: new Set(), maxDuration: 0 };
-                            di.periods.add(String(exam.period || ''));
+                            const di = dayInfo.get(d) || { exam, periods: new Set(), maxDuration: 0, byPeriod: new Map() };
+                            const p = String(exam.period || '');
+                            di.periods.add(p);
                             di.maxDuration = Math.max(di.maxDuration, parseFloat(exam.duration || 0));
+                            const bp = di.byPeriod.get(p) || { exam, duration: 0 };
+                            bp.duration = Math.max(bp.duration, parseFloat(exam.duration || 0));
+                            di.byPeriod.set(p, bp);
                             dayInfo.set(d, di);
                         });
 
@@ -5402,9 +5461,17 @@
                                 slots.push({ role: 'observer', roleKey: 'regular', exam: cd.exam, classId: cd.classId, date: cd.date, periods: [...cd.periods.keys()], duration: cd.duration, grade: cd.grade, subjects: cd.subjectList });
                             }
                         });
+                        // مراقب الدور والاحتياط لكل فترة على حدة (الفترة الأولى والفترة الثانية لكل منهما عدد مستقل)
+                        const startMin = (p) => { const m = this.parseExamStartMinutes ? this.parseExamStartMinutes(p) : NaN; return Number.isFinite(m) ? m : periodOrder(p) * 100; };
                         dayInfo.forEach((di, date) => {
-                            for (let f = 0; f < FLOOR_N; f++) slots.push({ role: 'floor', roleKey: 'floor', exam: di.exam, classId: null, date, periods: [...di.periods], duration: di.maxDuration, grade: '', subjects: [] });
-                            for (let b = 0; b < BACKUP_N; b++) slots.push({ role: 'backup', roleKey: 'backup', exam: di.exam, classId: null, date, periods: [...di.periods], duration: di.maxDuration, grade: '', subjects: [] });
+                            const ps = [...di.byPeriod.keys()].sort((a, b) => startMin(a) - startMin(b));
+                            ps.forEach((p, pi) => {
+                                const info = di.byPeriod.get(p);
+                                const fN = pi === 0 ? FLOOR_N : FLOOR_N2;
+                                const bN = pi === 0 ? BACKUP_N : BACKUP_N2;
+                                for (let f = 0; f < fN; f++) slots.push({ role: 'floor', roleKey: 'floor', exam: info.exam, classId: null, date, periods: [p], duration: info.duration, grade: '', subjects: [] });
+                                for (let b = 0; b < bN; b++) slots.push({ role: 'backup', roleKey: 'backup', exam: info.exam, classId: null, date, periods: [p], duration: info.duration, grade: '', subjects: [] });
+                            });
                         });
                         // الأطول أولًا ثم الأيام الأكثر ازدحامًا: أفضل توازن للساعات
                         const dayLoad = new Map();
@@ -5553,6 +5620,40 @@
                                             if (ok && !lowConflict && !highConflict && !badDaily && better()) { improved = true; break search; }
                                             move(a, high); move(b, low);
                                         }
+                                    }
+                                }
+                            }
+                            if (!improved) {
+                                // تبديل أيام كاملة بين معلمَين (يشمل الدور والاحتياط) لتقريب الساعات أكثر
+                                const rolesGapOf = () => { let mx = -1e9, mn = 1e9; active.forEach(s => { const r = s.roles.floor + s.roles.backup; mx = Math.max(mx, r); mn = Math.min(mn, r); }); return active.length ? mx - mn : 0; };
+                                const rGap = rolesGapOf();
+                                const itemsOn = (s, date) => assigned.filter(x => x.s === s && x.slot.date === date);
+                                const validFor = (s, items) => items.every(x => !isRestricted(s.t, x.slot.date)
+                                    && !(x.slot.role === 'observer' && preventRepeat && (s.committees.get(String(x.slot.classId)) || 0) > 1));
+                                const swapDays = (A, B, dates) => {
+                                    const moved = [];
+                                    dates.forEach(d => { itemsOn(A, d).forEach(x => moved.push([x, B])); itemsOn(B, d).forEach(x => moved.push([x, A])); });
+                                    moved.forEach(([x, to]) => move(x, to));
+                                    return moved;
+                                };
+                                const undo = (moved, A, B) => moved.forEach(([x, to]) => move(x, to === A ? B : A));
+                                for (const high of desc) {
+                                    if (improved) break;
+                                    const hDates = [...high.days.keys()];
+                                    for (const low of asc) {
+                                        if (low === high || high.hours - low.hours <= 0.5 + 1e-9) continue;
+                                        const lDates = [...low.days.keys()];
+                                        const cands = [];
+                                        hDates.forEach(a => { cands.push([a]); lDates.forEach(b => { if (b !== a) cands.push([a, b]); }); });
+                                        for (const dates of cands) {
+                                            const moved = swapDays(high, low, dates);
+                                            const ok = validFor(low, moved.filter(m => m[1] === low).map(m => m[0])) && validFor(high, moved.filter(m => m[1] === high).map(m => m[0]))
+                                                && moved.every(([x, to]) => x.slot.role !== 'observer' || ownOk(to === low ? high : low, to, x.slot))
+                                                && rolesGapOf() <= Math.max(rGap, 1);
+                                            if (ok && better()) { improved = true; break; }
+                                            undo(moved, high, low);
+                                        }
+                                        if (improved) break;
                                     }
                                 }
                             }
@@ -5727,61 +5828,80 @@
 
                 getDailyScheduleRows(date) {
                     if (!date) return [];
-                    const rows = [];
-                    this.getDailyMergedCommitteeRows(date).forEach(committeeRow => {
+                    // صف واحد لكل لجنة في كل فترة، وأسماء المراقبين في الخانة المقابلة
+                    return this.getDailyMergedCommitteeRows(date).map(committeeRow => {
                         const assignments = this.getDailyMergedClassAssignments(committeeRow);
-                        if (assignments.length === 0) {
-                            rows.push({
-                                id: committeeRow.id + '|empty',
-                                committeeName: committeeRow.committeeName,
-                                className: committeeRow.className,
-                                subjectText: (committeeRow.subjects || []).join('، '),
-                                teacherName: 'لم يتم التوزيع',
-                                assignment: null
-                            });
-                        } else {
-                            assignments.forEach((assignment, index) => {
-                                rows.push({
-                                    id: committeeRow.id + '|' + assignment.teacherName + '|' + index,
-                                    committeeName: committeeRow.committeeName,
-                                    className: committeeRow.className,
-                                    subjectText: (committeeRow.subjects || []).join('، '),
-                                    teacherName: assignment.teacherName,
-                                    assignment
-                                });
-                            });
-                        }
+                        return {
+                            id: committeeRow.id,
+                            period: committeeRow.period,
+                            committeeName: committeeRow.committeeName,
+                            className: committeeRow.className,
+                            subjectText: (committeeRow.subjects || []).join('، '),
+                            teacherName: assignments.length ? assignments.map(x => x.teacherName).join('، ') : 'لم يتم التوزيع',
+                            teacherNames: assignments.map(x => x.teacherName),
+                            assignments,
+                            assignment: assignments[0] || null
+                        };
                     });
-                    return rows;
+                },
+
+                periodRank(period) {
+                    const m = this.parseExamStartMinutes ? this.parseExamStartMinutes(period) : NaN;
+                    if (Number.isFinite(m)) return m;
+                    const p = String(period || '');
+                    if (p.includes('8')) return 480; if (p.includes('10')) return 600; if (p.includes('11')) return 660; return 9999;
+                },
+                getDailyPeriodsList(date) {
+                    if (!date) return [];
+                    return [...new Set((this.exams || []).filter(e => e.date === date).map(e => String(e.period || '')))]
+                        .sort((a, b) => this.periodRank(a) - this.periodRank(b));
+                },
+                getPeriodLabel(date, period) {
+                    const idx = this.getDailyPeriodsList(date).indexOf(String(period || ''));
+                    return ['الفترة الأولى', 'الفترة الثانية', 'الفترة الثالثة', 'الفترة الرابعة'][idx] || 'الفترة';
+                },
+                getDailyPeriodSections(date) {
+                    if (!date) return [];
+                    const rows = this.getDailyScheduleRows(date);
+                    return this.getDailyPeriodsList(date).map((p, i) => ({
+                        key: date + '|' + p,
+                        period: p,
+                        label: this.getPeriodLabel(date, p),
+                        startText: this.getExamStartTimeText(p),
+                        rows: rows.filter(r => String(r.period || '') === p),
+                        floor: this.getDailyRoleObserversForPeriod(date, p, 'floor'),
+                        backup: this.getDailyRoleObserversForPeriod(date, p, 'backup')
+                    }));
+                },
+                getDailyRoleObserversForPeriod(date, period, role) {
+                    if (!date) return [];
+                    const periods = this.getDailyPeriodsList(date);
+                    const first = periods[0];
+                    const dayExams = (this.exams || []).filter(exam => exam.date === date);
+                    const examById = new Map(dayExams.map(e => [String(e.id), e]));
+                    const periodExams = dayExams.filter(e => String(e.period || '') === String(period || ''));
+                    const subjects = [...new Set(periodExams.map(e => e.subject).filter(Boolean))].join('، ') || 'اختبارات الفترة';
+                    const seen = new Set();
+                    const list = [];
+                    (this.assignments || []).filter(a => a.role === role && examById.has(String(a.examId))).forEach(a => {
+                        const ex = examById.get(String(a.examId));
+                        let p = String(ex.period || '');
+                        if (!periods.includes(p)) p = first;
+                        if (p !== String(period || '')) return;
+                        if (seen.has(String(a.teacherId))) return;
+                        const t = this.teachers.find(teacher => teacher.id == a.teacherId);
+                        if (!t) return;
+                        seen.add(String(a.teacherId));
+                        list.push({ id: a.id, teacherId: a.teacherId, teacherName: t.name, teacherPhone: t.phone, subject: subjects, period: String(period || ''), periodLabel: this.getPeriodLabel(date, period), examId: a.examId });
+                    });
+                    return list;
                 },
 
                 getDailyRoleObserversForDay(date, role, maxCount) {
                     if (!date) return [];
-                    const dayExams = (this.exams || []).filter(exam => exam.date === date);
-                    const dayExamIds = new Set(dayExams.map(exam => String(exam.id)));
-                    const daySubjects = [...new Set(dayExams.map(exam => exam.subject).filter(Boolean))].join('، ') || 'اختبارات اليوم';
-                    const dayPeriods = [...new Set(dayExams.map(exam => exam.period).filter(Boolean))].join('، ');
-                    const seenTeachers = new Set();
-                    const list = [];
-                    (this.assignments || [])
-                        .filter(a => a.role === role && dayExamIds.has(String(a.examId)))
-                        .forEach(a => {
-                            const key = String(a.teacherId);
-                            if (seenTeachers.has(key)) return;
-                            const t = this.teachers.find(teacher => teacher.id == a.teacherId);
-                            if (!t) return;
-                            seenTeachers.add(key);
-                            list.push({
-                                id: a.id,
-                                teacherId: a.teacherId,
-                                teacherName: t.name,
-                                teacherPhone: t.phone,
-                                subject: daySubjects,
-                                period: dayPeriods,
-                                examId: a.examId
-                            });
-                        });
-                    return list.slice(0, maxCount);
+                    const out = [];
+                    this.getDailyPeriodsList(date).forEach(p => out.push(...this.getDailyRoleObserversForPeriod(date, p, role)));
+                    return out;
                 },
                 getDailyFloorObserversForDay(date) {
                     return this.getDailyRoleObserversForDay(date, 'floor', 1);
@@ -5912,9 +6032,9 @@
                     if (c && c.key === key && now - c.at < 1500) return c;
                     const examById = new Map((this.exams || []).map(e => [String(e.id), e]));
                     const dur = new Map();
-                    const committeeDuration = (date, classId) => {
-                        const k = date + '|' + classId;
-                        if (!dur.has(k)) dur.set(k, this.getCommitteeDayDuration(date, classId));
+                    const committeeDuration = (date, classId, period) => {
+                        const k = date + '|' + classId + '|' + period;
+                        if (!dur.has(k)) dur.set(k, this.getCommitteeDayDuration(date, classId, period));
                         return dur.get(k);
                     };
                     const per = new Map();
@@ -5929,7 +6049,7 @@
                         x.committees.add(String(a.classId));
                         if (ex) {
                             if (ex.date) x.dates.add(ex.date);
-                            x.hours += committeeDuration(ex.date, a.classId) || parseFloat(ex.duration || 0);
+                            x.hours += committeeDuration(ex.date, a.classId, String(ex.period || '')) || parseFloat(ex.duration || 0);
                         }
                     });
                     const idx = { key, at: now, per, empty: { dates: new Set(), hours: 0, count: 0, floor: 0, backup: 0, committees: new Set() } };
@@ -5954,10 +6074,11 @@
                 getTeacherAssignmentCount(teacherId) {
                     return this.teacherStat(teacherId).count;
                 },
-                getCommitteeDayDuration(date, classId) {
+                getCommitteeDayDuration(date, classId, period) {
                     const perPeriod = {};
                     this.exams.forEach(e => {
                         if (e.date !== date || !Array.isArray(e.selectedClasses) || !e.selectedClasses.some(c => String(c) === String(classId))) return;
+                        if (period !== undefined && String(e.period || '') !== String(period || '')) return;
                         const p = String(e.period || '');
                         perPeriod[p] = Math.max(perPeriod[p] || 0, parseFloat(e.duration || 0));
                     });
@@ -5971,7 +6092,7 @@
                     let hours = 0;
                     this.assignments.filter(a => a.teacherId == teacherId && a.role === 'observer').forEach(a => {
                         const ex = this.exams.find(e => e.id == a.examId);
-                        if (ex) hours += this.getCommitteeDayDuration(ex.date, a.classId) || parseFloat(ex.duration || 0);
+                        if (ex) hours += this.getCommitteeDayDuration(ex.date, a.classId, String(ex.period || '')) || parseFloat(ex.duration || 0);
                     });
                     return Number.isInteger(hours) ? hours : Number(hours.toFixed(1));
                 },
@@ -6124,42 +6245,37 @@
                     this.batchProgress = 0;
                     this.batchSending = false;
 
-                    const rows = this.getDailyMergedCommitteeRows(targetDate);
-                    rows.forEach(row => {
-                        this.getDailyMergedClassAssignments(row).forEach(a => {
+                    this.getDailyPeriodSections(targetDate).forEach(sec => {
+                        const timeText = sec.startText ? ` (تبدأ ${sec.startText})` : '';
+                        sec.rows.forEach(row => {
+                            row.assignments.forEach(a => {
+                                this.batchQueue.push({
+                                    id: a.id,
+                                    teacherName: a.teacherName,
+                                    teacherPhone: a.teacherPhone,
+                                    role: 'regular',
+                                    periodLabel: sec.label,
+                                    roleText: `${row.subjectText} - ${a.committeeName}`,
+                                    message: `الأستاذ الفاضل/ة: ${a.teacherName}. نود إبلاغكم بتكليفكم بمراقبة اختبار اليوم (${row.subjectText}) في ${sec.label}${timeText} في ${a.className} - لجنة: ${a.committeeName}. يرجى التواجد قبل اللجنة بـ 15 دقيقة.`,
+                                    status: 'idle'
+                                });
+                            });
+                        });
+                        sec.floor.forEach(item => {
                             this.batchQueue.push({
-                                id: a.id,
-                                teacherName: a.teacherName,
-                                teacherPhone: a.teacherPhone,
-                                role: 'regular',
-                                roleText: `${row.subjects.join('، ')} - ${a.committeeName}`,
-                                message: `الأستاذ الفاضل/ة: ${a.teacherName}. نود إبلاغكم بتكليفكم بمراقبة اختبار اليوم (${row.subjects.join('، ')}) فترة ${row.period} في ${a.className} - لجنة: ${a.committeeName}. يرجى التواجد قبل اللجنة بـ 15 دقيقة.`,
+                                id: item.id, teacherName: item.teacherName, teacherPhone: item.teacherPhone, role: 'floor', periodLabel: sec.label,
+                                roleText: 'مراقب دور - ' + sec.label,
+                                message: `الأستاذ الفاضل/ة: ${item.teacherName}. نود إبلاغكم بتكليفكم بمراقبة الدور في ${sec.label}${timeText} لاختبارات اليوم (${item.subject}). يرجى التنسيق مع إدارة المدرسة.`,
                                 status: 'idle'
                             });
                         });
-                    });
-
-                    this.getDailyFloorObserversForDay(targetDate).forEach(item => {
-                        this.batchQueue.push({
-                            id: item.id,
-                            teacherName: item.teacherName,
-                            teacherPhone: item.teacherPhone,
-                            role: 'floor',
-                            roleText: 'مراقب دور - اختبارات اليوم',
-                            message: `الأستاذ الفاضل/ة: ${item.teacherName}. نود إبلاغكم بتكليفكم بمراقبة الدور في اختبارات اليوم (${item.subject}) فترة ${item.period}. يرجى التنسيق مع إدارة المدرسة.`,
-                            status: 'idle'
-                        });
-                    });
-
-                    this.getDailyBackupObserversForDay(targetDate).forEach(item => {
-                        this.batchQueue.push({
-                            id: item.id,
-                            teacherName: item.teacherName,
-                            teacherPhone: item.teacherPhone,
-                            role: 'backup',
-                            roleText: 'احتياط عام - اختبارات اليوم',
-                            message: `الأستاذ الفاضل/ة: ${item.teacherName}. نود إبلاغكم بتكليفكم كمراقب احتياط عام في اختبارات اليوم (${item.subject}) فترة ${item.period}. يرجى التواجد بغرفة الاحتياط.`,
-                            status: 'idle'
+                        sec.backup.forEach(item => {
+                            this.batchQueue.push({
+                                id: item.id, teacherName: item.teacherName, teacherPhone: item.teacherPhone, role: 'backup', periodLabel: sec.label,
+                                roleText: 'احتياط عام - ' + sec.label,
+                                message: `الأستاذ الفاضل/ة: ${item.teacherName}. نود إبلاغكم بتكليفكم كمراقب احتياط عام في ${sec.label}${timeText} لاختبارات اليوم (${item.subject}). يرجى التواجد بغرفة الاحتياط.`,
+                                status: 'idle'
+                            });
                         });
                     });
 
@@ -6276,7 +6392,8 @@
                     const exam = this.exams.find(e => e.id == assign.examId) || this.getSelectedDailyExams()[0];
                     if (!exam) return;
 
-                    const msg = `الأستاذ الفاضل/ة: ${assign.teacherName}. نود إبلاغكم بأنه تم تكليفكم بمراقبة اختبار (${exam.subject}) فترة ${exam.period} اليوم في ${assign.className} - لجنة: ${assign.committeeName}. بالتوفيق.`;
+                    const periodLabel = this.getPeriodLabel(exam.date, exam.period);
+                    const msg = `الأستاذ الفاضل/ة: ${assign.teacherName}. نود إبلاغكم بأنه تم تكليفكم بمراقبة اختبار (${exam.subject}) في ${periodLabel} (تبدأ ${this.getExamStartTimeText(exam.period)}) اليوم في ${assign.className} - لجنة: ${assign.committeeName}. بالتوفيق.`;
                     
                     // Format telephone without extra characters
                     const cleanedPhone = assign.teacherPhone.replace('+', '');
@@ -6354,7 +6471,7 @@
                     const groups = this.getSubjectRestrictionsGroupedByDate();
                     const subjRows = groups.map((g, i) => {
                         const specs = g.items.map(it => it.speciality);
-                        const teachersHit = (this.teachers || []).filter(t => g.items.some(it => this.isSpecialityRestricted(t.speciality, it.speciality))).map(t => t.name);
+                        const teachersHit = (this.teachers || []).filter(t => t && !t.inControl).filter(t => g.items.some(it => this.isSpecialityRestricted(t.speciality, it.speciality))).map(t => t.name);
                         return `<tr><td>${i + 1}</td><td>${dayName(g.date)}</td><td>${fmt(g.date)}</td><td class="r"><b>${specs.map(esc).join('، ')}</b></td><td class="r small">${teachersHit.length ? teachersHit.map(esc).join('، ') : '-'}</td><td>${teachersHit.length}</td></tr>`;
                     }).join('') || '<tr><td colspan="6" class="empty">لا توجد استثناءات تخصص</td></tr>';
                     const teacherRows = [...(this.teacherRestrictions || [])].sort((a, b) => String(a.date).localeCompare(String(b.date)) || String(this.getTeacherName(a.teacherId)).localeCompare(String(this.getTeacherName(b.teacherId)), 'ar')).map((r, i) => {
