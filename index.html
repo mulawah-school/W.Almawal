@@ -3153,7 +3153,7 @@
                 </div>
             </div>
             <div class="wa-status" :class="waStatus.configured ? 'on' : 'off'">
-                <template x-if="waStatus.configured"><span>✓ مفعّل — المعرّف <b dir="ltr" x-text="waStatus.idMasked"></b> — الرمز <b dir="ltr" x-text="waStatus.tokenMasked"></b><template x-if="waStatus.template"><span> — القالب <b dir="ltr" x-text="waStatus.template"></b></span></template></span></template>
+                <template x-if="waStatus.configured"><span>✓ مفعّل — المعرّف <b dir="ltr" x-text="waStatus.idMasked"></b> — الرمز <b dir="ltr" x-text="waStatus.tokenMasked"></b></span></template>
                 <template x-if="!waStatus.configured"><span>غير مفعّل بعد — الرسائل تُفتح حاليًا في واتساب يدويًا.</span></template>
             </div>
             <label class="wa-label">معرّف رقم الهاتف (Phone Number ID)</label>
@@ -3163,9 +3163,7 @@
                 <input class="wa-input" dir="ltr" :type="waShowToken ? 'text' : 'password'" x-model="waForm.token" :placeholder="waStatus.configured ? 'اتركه فارغًا للإبقاء على الرمز الحالي' : 'الصق الرمز هنا'" autocomplete="new-password">
                 <button type="button" @click="waShowToken = !waShowToken" x-text="waShowToken ? 'إخفاء' : 'إظهار'"></button>
             </div>
-            <label class="wa-label">اسم القالب المعتمد (اختياري)</label>
-            <input class="wa-input" dir="ltr" x-model="waForm.template" placeholder="monitoring_notice" autocomplete="off">
-            <p class="wa-note">Meta تسمح بالرسائل الحرة فقط لمن راسلك خلال 24 ساعة؛ للتكليفات استخدم قالبًا معتمدًا فيه متغير واحد {{1}} لنص الرسالة.</p>
+            <p class="wa-note">الإشعارات تُرسل بالقالب المعتمد <b dir="ltr">exam_supervision_assignment</b> (اللغة: العربية) — يكفي إدخال المعرّف والرمز.</p>
             <div class="wa-actions">
                 <button type="button" class="wa-clear" x-show="waStatus.configured" @click="clearWhatsAppSettings()" :disabled="waSaving">إلغاء التفعيل</button>
                 <span style="flex:1"></span>
@@ -6415,6 +6413,7 @@
                                     periodLabel: sec.label,
                                     roleText: `${row.subjectText} - ${a.committeeName}`,
                                     message: `الأستاذ الفاضل/ة: ${a.teacherName}. نود إبلاغكم بتكليفكم بمراقبة اختبار اليوم (${row.subjectText}) في ${sec.label}${timeText} في ${a.className} - لجنة: ${a.committeeName}. يرجى التواجد قبل اللجنة بـ 15 دقيقة.`,
+                                    params: this.waTemplateParams({ teacherName: a.teacherName, subject: row.subjectText, periodLabel: sec.label, date: targetDate, className: a.className, committeeName: a.committeeName, startText: sec.startText }),
                                     status: 'idle'
                                 });
                             });
@@ -6424,6 +6423,7 @@
                                 id: item.id, teacherName: item.teacherName, teacherPhone: item.teacherPhone, role: 'floor', periodLabel: sec.label,
                                 roleText: 'مراقب دور - ' + sec.label,
                                 message: `الأستاذ الفاضل/ة: ${item.teacherName}. نود إبلاغكم بتكليفكم بمراقبة الدور في ${sec.label}${timeText} لاختبارات اليوم (${item.subject}). يرجى التنسيق مع إدارة المدرسة.`,
+                                params: this.waTemplateParams({ teacherName: item.teacherName, subject: item.subject, periodLabel: sec.label, date: targetDate, className: 'جميع الصفوف (مراقب دور)', committeeName: 'مراقبة الدور', startText: sec.startText }),
                                 status: 'idle'
                             });
                         });
@@ -6432,6 +6432,7 @@
                                 id: item.id, teacherName: item.teacherName, teacherPhone: item.teacherPhone, role: 'backup', periodLabel: sec.label,
                                 roleText: 'احتياط عام - ' + sec.label,
                                 message: `الأستاذ الفاضل/ة: ${item.teacherName}. نود إبلاغكم بتكليفكم كمراقب احتياط عام في ${sec.label}${timeText} لاختبارات اليوم (${item.subject}). يرجى التواجد بغرفة الاحتياط.`,
+                                params: this.waTemplateParams({ teacherName: item.teacherName, subject: item.subject, periodLabel: sec.label, date: targetDate, className: 'احتياط عام', committeeName: 'غرفة الاحتياط', startText: sec.startText }),
                                 status: 'idle'
                             });
                         });
@@ -6463,7 +6464,7 @@
                     if (!this.waStatus.configured && (!id || !token)) { this.showToast('أدخل المعرّف (Phone Number ID) والرمز (Token).'); return; }
                     this.waSaving = true;
                     try {
-                        const r = await this.waCall('waSave', { id, token, template: String(f.template || '').trim(), lang: 'ar' });
+                        const r = await this.waCall('waSave', { id, token, template: this.waTemplateName, lang: 'ar' });
                         this.waStatus = r.wa || { configured: true };
                         this.waForm = { id: '', token: '', template: this.waStatus.template || '' };
                         this.waModalOpen = false;
@@ -6478,8 +6479,21 @@
                     catch (e) { this.showToast('تعذر الإلغاء: ' + (e.message || e)); }
                     finally { this.waSaving = false; }
                 },
+                // متغيرات قالب واتساب المعتمد (exam_supervision_assignment):
+                // {{1}} الاسم {{2}} المادة {{3}} الفترة {{4}} اليوم {{5}} التاريخ {{6}} الصف {{7}} اللجنة {{8}} وقت البدء
+                waTemplateParams(o) {
+                    const clean = (v) => String(v == null ? '' : v).replace(/[\r\n\t]+/g, ' ').replace(/\s{2,}/g, ' ').trim() || '-';
+                    const date = String(o.date || '');
+                    let day = '', dmy = date;
+                    try { day = new Date(date + 'T00:00:00').toLocaleDateString('ar-OM', { weekday: 'long' }); } catch (e) {}
+                    const m = date.match(/^(\d{4})-(\d{2})-(\d{2})$/);
+                    if (m) dmy = `${Number(m[3])}/${Number(m[2])}/${m[1]}`;
+                    const period = String(o.periodLabel || '').replace(/^الفترة\s*/, '');
+                    return [o.teacherName, o.subject, period, day, dmy, o.className, o.committeeName, o.startText].map(clean);
+                },
+                waTemplateName: 'exam_supervision_assignment',
                 async waSendItems(items) {
-                    const r = await this.waCall('waSend', { items: items.map(x => ({ to: x.to, message: x.message })) });
+                    const r = await this.waCall('waSend', { template: this.waTemplateName, lang: 'ar', items: items.map(x => ({ to: x.to, message: x.message, params: Array.isArray(x.params) ? x.params : undefined })) });
                     return r.results || [];
                 },
 
@@ -6502,7 +6516,7 @@
                         const chunk = queue.slice(i, i + 20);
                         chunk.forEach(x => { x.status = 'sending'; x.error = ''; });
                         try {
-                            const results = await this.waSendItems(chunk.map(x => ({ to: x.teacherPhone, message: x.message })));
+                            const results = await this.waSendItems(chunk.map(x => ({ to: x.teacherPhone, message: x.message, params: x.params })));
                             chunk.forEach((x, k) => {
                                 const res = results[k] || { ok: false, error: 'لا يوجد رد' };
                                 x.status = res.ok ? 'success' : 'error';
@@ -6559,7 +6573,7 @@
                     
                     if (this.waStatus && this.waStatus.configured) {
                         this.showToast(`جاري إرسال الرسالة إلى ${assign.teacherName}...`);
-                        this.waSendItems([{ to: assign.teacherPhone, message: msg }])
+                        this.waSendItems([{ to: assign.teacherPhone, message: msg, params: this.waTemplateParams({ teacherName: assign.teacherName, subject: exam.subject, periodLabel, date: exam.date, className: assign.className, committeeName: assign.committeeName, startText: this.getExamStartTimeText(exam.period) }) }])
                             .then(r => this.showToast(r[0] && r[0].ok ? `تم إرسال الرسالة إلى ${assign.teacherName} ✓` : `لم تُرسل: ${(r[0] && r[0].error) || 'خطأ غير معروف'}`))
                             .catch(e => this.showToast('تعذر الإرسال: ' + (e.message || e)));
                         return;
