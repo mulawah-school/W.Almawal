@@ -237,6 +237,7 @@
         const knownDocs = new Map(); // path -> { rev, data }
 
         const FRESH_MS = 10000;
+        window.__forgetCloudDoc = (p) => { try { knownDocs.delete(String(p || '')); } catch (e) {} };
         window.controlScriptCall = (action, payload = {}) => scriptPost({ ...payload, action, s: window.currentSchoolId });
         async function prefetchSchoolDocs(code, paths) {
             // طلب واحد يجلب كل ما يحتاجه البرنامج عند الفتح (بالتوازي مع التحقق من الرابط)
@@ -244,7 +245,7 @@
                 const j = await scriptPost({ action: 'batch', s: code, ops: paths.map(p => ({ op: 'get', path: p })) });
                 (j.results || []).forEach((r, i) => {
                     if (!r || r.error) return;
-                    knownDocs.set(paths[i], r.exists ? { rev: r.rev, data: r.data, at: Date.now() } : { missing: true, at: Date.now() });
+                    if (r.exists === true && r.data !== undefined) knownDocs.set(paths[i], { rev: r.rev, data: r.data, at: Date.now() }); else if (r.exists === false) knownDocs.set(paths[i], { missing: true, at: Date.now() });
                 });
             } catch (e) { /* يكمل البرنامج بالطريقة العادية */ }
         }
@@ -256,7 +257,9 @@
             }
             const known = cached && !cached.missing ? cached : null;
             const r = await cloudOp({ op: 'get', path, rev: known ? known.rev : 0 });
-            if (!r.exists) { knownDocs.delete(path); return makeDocSnap(ref, false); }
+            if (!r || typeof r !== 'object' || !Object.prototype.hasOwnProperty.call(r, 'exists')) { const e = new Error('BAD_CLOUD_RESPONSE'); e.code = 'BAD_CLOUD_RESPONSE'; throw e; }
+            if (r.exists === false) { knownDocs.delete(path); return makeDocSnap(ref, false); }
+            if (!r.same && r.data === undefined) { const e = new Error('EMPTY_CLOUD_RESPONSE'); e.code = 'EMPTY_CLOUD_RESPONSE'; throw e; }
             if (r.same && known) return makeDocSnap(ref, true, known.data);
             knownDocs.set(path, { rev: r.rev, data: r.data });
             return makeDocSnap(ref, true, r.data);
@@ -535,6 +538,7 @@
             if (!window.currentSchoolId) return false;
             let state = payload && payload.state ? payload.state : payload;
             if (!state || typeof state !== 'object') return false;
+            if (!monitoringCloudWriteAllowed(state)) return false;
             try {
                 state = cleanCloudValue(state);
                 const stateString = JSON.stringify(state);
@@ -715,8 +719,26 @@
             }
             return ok;
         }
+        // حماية البيانات: لا يُرفع شيء من المراقب الذكي إلى السحابة قبل أن تُحمَّل بيانات المدرسة منها بنجاح،
+        // ولا تُرفع أبداً البيانات التجريبية الافتراضية فوق بيانات المدرسة.
+        function isDemoMonitoringState(state) {
+            try {
+                const ex = Array.isArray(state && state.exams) ? state.exams : [];
+                const demo = ex.length > 0 && ex.length <= 3 && ex.every(e => [101, 102, 103].includes(Number(e.id)) && /^2026-06-0[789]$/.test(String(e.date || '')));
+                const sr = Array.isArray(state && state.subjectRestrictions) ? state.subjectRestrictions : [];
+                const demoSR = sr.length === 1 && Number(sr[0].id) === 1 && String(sr[0].date) === '2026-06-07';
+                return demo || (ex.length === 0 && demoSR);
+            } catch (e) { return false; }
+        }
+        function monitoringCloudWriteAllowed(state) {
+            if (window.monitoringDistributionApp && !window.__smCloudLoadOk) { console.warn('تم إيقاف الرفع للسحابة: لم يكتمل تحميل بيانات المدرسة بعد'); return false; }
+            if (state && isDemoMonitoringState(state)) { console.warn('تم إيقاف الرفع للسحابة: البيانات الحالية افتراضية/تجريبية'); return false; }
+            return true;
+        }
+        window.__monitoringCloudWriteAllowed = monitoringCloudWriteAllowed;
         async function saveSchoolLocalStorageNow(options = {}) {
             if (!window.currentSchoolId || restoringSchoolStorage) return false;
+            if (!monitoringCloudWriteAllowed(null)) return false;
             if (options.flushIframe) flushMonitoringIframeToLocalStorage();
             const items = {};
             try {
@@ -3821,6 +3843,10 @@
                     try {
                         const { db, doc, setDoc, serverTimestamp } = window.monitoringCloud;
                         const state = this.cleanForCloud(this.getSerializableState());
+                        if (typeof window.__monitoringCloudWriteAllowed === 'function' && !window.__monitoringCloudWriteAllowed(state)) {
+                            if (showStatus && typeof window.updateCloudStatus === 'function') window.updateCloudStatus('محفوظ محليًا — بانتظار تحميل بيانات السحابة', 'loading');
+                            return false;
+                        }
                         await setDoc(
                             doc(db, 'schools', window.currentSchoolId, 'monitoring', 'appData'),
                             { ...state, updatedAt: serverTimestamp(), updatedAtLocal: new Date().toISOString() },
@@ -3856,15 +3882,24 @@
                 async loadCloudData() {
                     this.ensureParentCloudBridge();
                     if (this.isLoadingCloudData || this.cloudDataLoadedOnce) return;
-                    if (!window.currentSchoolId || !window.monitoringCloud) return;
+                    if (!window.currentSchoolId || !window.monitoringCloud) {
+                        this._cloudWaitTries = (this._cloudWaitTries || 0) + 1;
+                        if (this._cloudWaitTries < 60) setTimeout(() => this.loadCloudData(), 1000);
+                        return;
+                    }
+                    let loadedOk = false;
+                    if (this._cloudRetry && typeof window.__forgetCloudDoc === 'function') window.__forgetCloudDoc('monitoring/appData');
                     try {
                         this.isLoadingCloudData = true;
                         if (typeof window.updateCloudStatus === 'function') window.updateCloudStatus('تحميل البيانات...', 'loading');
                         const { db, doc, getDoc } = window.monitoringCloud;
                         const ref = doc(db, 'schools', window.currentSchoolId, 'monitoring', 'appData');
                         const snap = await getDoc(ref);
-                        if (snap.exists()) {
-                            this.applyAppState(snap.data());
+                        const snapData = snap.exists() ? snap.data() : null;
+                        if (snap.exists() && snapData && typeof snapData === 'object' && Object.keys(snapData).length) {
+                            this.applyAppState(snapData);
+                            loadedOk = true;
+                            window.__smCloudLoadOk = true;
                             this.migrateLegacySubjectCountsToGrade11Optional();
                             this.ensureAllGrade11OptionalRows();
                             const officialSeeded = this.seedOfficialScheduleIfNeeded();
@@ -3876,9 +3911,22 @@
                             this.safeSaveLocalSnapshot(this.getSerializableState());
                             this.syncControlBridgeData();
                             if (this.exams.length > 0 && this.assignments.length === 0) this.runSmartDistribution(true);
-                            if (officialSeeded || splitDone) await this.saveCloudDataNow(false, false);
+                            if (officialSeeded || splitDone) setTimeout(() => this.saveCloudDataNow(false, false), 60);
                             if (typeof window.updateCloudStatus === 'function') window.updateCloudStatus('متصل بالسحابة', 'success');
                         } else {
+                            // قبل اعتبارها مدرسة جديدة: نتأكد أن السحابة فعلاً لا تحوي أي بيانات لهذه المدرسة،
+                            // حتى لا تُكتب البيانات الافتراضية فوق بيانات المدرسة إذا تعثّر الاتصال.
+                            const { db: db2, doc: doc2, getDoc: getDoc2 } = window.monitoringCloud;
+                            await new Promise(r => setTimeout(r, 1500));
+                            if (typeof window.__forgetCloudDoc === 'function') ['monitoring/appData', 'monitoring/teachers', 'controlLocalStorage/snapshot'].forEach(p => window.__forgetCloudDoc(p));
+                            const again = await getDoc2(doc2(db2, 'schools', window.currentSchoolId, 'monitoring', 'appData'));
+                            const teachersSnap = await getDoc2(doc2(db2, 'schools', window.currentSchoolId, 'monitoring', 'teachers'));
+                            const snapSnap = await getDoc2(doc2(db2, 'schools', window.currentSchoolId, 'controlLocalStorage', 'snapshot'));
+                            if (again.exists() || teachersSnap.exists() || snapSnap.exists()) {
+                                throw new Error('CLOUD_DATA_NOT_READY');
+                            }
+                            loadedOk = true;
+                            window.__smCloudLoadOk = true;
                             // يوزر/مدرسة جديدة: ننشئ بيانات افتراضية مستقلة لهذه المدرسة فقط.
                             this.migrateLegacySubjectCountsToGrade11Optional();
                             this.ensureAllGrade11OptionalRows();
@@ -3888,15 +3936,22 @@
                                 this.selectedDailyExamId = this.exams[0].id;
                             }
                             this.safeSaveLocalSnapshot(this.getSerializableState());
-                            await this.saveCloudDataNow(false, false);
+                            setTimeout(() => this.saveCloudDataNow(false, false), 60);
                             if (typeof window.updateCloudStatus === 'function') window.updateCloudStatus('متصل بالسحابة', 'success');
                         }
                     } catch (e) {
-                        console.warn('تعذر تحميل البيانات المباشرة من السحابة، سيتم استخدام النسخة المحلية المسترجعة من الصفحة الرئيسية', e);
-                        if (typeof window.updateCloudStatus === 'function') window.updateCloudStatus('تم استخدام النسخة المحفوظة', 'success');
+                        console.warn('تعذر تحميل البيانات المباشرة من السحابة، سيُعاد المحاولة ولن يُرفع شيء قبل اكتمال التحميل', e);
+                        if (typeof window.updateCloudStatus === 'function') window.updateCloudStatus('جاري إعادة تحميل بيانات السحابة...', 'loading');
                     } finally {
                         this.isLoadingCloudData = false;
-                        this.cloudDataLoadedOnce = true;
+                        if (loadedOk) {
+                            this.cloudDataLoadedOnce = true;
+                        } else {
+                            this._cloudRetry = (this._cloudRetry || 0) + 1;
+                            const wait = Math.min(30000, 4000 * this._cloudRetry);
+                            if (this._cloudRetry === 3) this.showToast('تعذر تحميل بيانات المدرسة من السحابة حتى الآن. لن يتم حفظ أي تعديل في السحابة حتى يكتمل التحميل — تحقق من الإنترنت أو أعد تحميل الصفحة.', 'error');
+                            setTimeout(() => this.loadCloudData(), wait);
+                        }
                     }
                 },
 
