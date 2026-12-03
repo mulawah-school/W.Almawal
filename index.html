@@ -2559,6 +2559,57 @@
                         <p class="text-xs mt-1">تم توزيع المراقبة لعدد <span class="font-bold font-mono" x-text="exams.length"></span> أيام امتحانات بنسبة توازن <span class="font-bold">98.5%</span> للعدالة في دخول اللجان أولًا ثم ساعات المراقبة، مع فصل الاحتياط ومراقبي الدور عن حساب الأيام والساعات.</p>
                     </div>
                 </div>
+
+                <!-- القاعات غير الموزعة -->
+                <div x-show="exams.length && assignments.length" class="mt-6 rounded-2xl border overflow-hidden shadow-sm" :class="getUnfilledCoverage().length ? 'border-rose-300 dark:border-rose-800 bg-white dark:bg-slate-800' : 'border-emerald-200 dark:border-emerald-800 bg-emerald-50/60 dark:bg-emerald-950/20'">
+                    <template x-if="!getUnfilledCoverage().length">
+                        <div class="p-4 flex items-center gap-3 text-emerald-800 dark:text-emerald-300">
+                            <i class="fa-solid fa-circle-check text-xl"></i>
+                            <div class="text-sm font-extrabold">جميع القاعات موزعة في كل الأيام، ومراقبو الدور والاحتياط مكتملون.</div>
+                        </div>
+                    </template>
+                    <template x-if="getUnfilledCoverage().length">
+                        <div>
+                            <div class="p-4 bg-rose-50 dark:bg-rose-950/30 border-b border-rose-200 dark:border-rose-900 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
+                                <div class="flex items-center gap-2 text-rose-800 dark:text-rose-300">
+                                    <i class="fa-solid fa-triangle-exclamation text-xl"></i>
+                                    <div>
+                                        <div class="text-sm font-extrabold">قاعات لم يتم توزيعها: <span x-text="getUnfilledCoverage().length"></span></div>
+                                        <div class="text-[11px] text-rose-700/80 dark:text-rose-300/80">لا يوجد معلم متاح لها (بسبب الاستثناءات أو أن كل المتاحين لديهم مهمة في نفس اليوم). عيّن معلمًا يدويًا من كشف اليوم، أو خفّف الاستثناءات ثم أعد التوزيع.</div>
+                                    </div>
+                                </div>
+                            </div>
+                            <div class="overflow-x-auto">
+                                <table class="w-full text-right text-xs border-collapse">
+                                    <thead class="bg-slate-50 dark:bg-slate-900 text-slate-700 dark:text-slate-300">
+                                        <tr>
+                                            <th class="px-3 py-2 border border-slate-200 dark:border-slate-700">اليوم</th>
+                                            <th class="px-3 py-2 border border-slate-200 dark:border-slate-700">الفترة</th>
+                                            <th class="px-3 py-2 border border-slate-200 dark:border-slate-700">القاعة / المهمة</th>
+                                            <th class="px-3 py-2 border border-slate-200 dark:border-slate-700">المادة</th>
+                                            <th class="px-3 py-2 border border-slate-200 dark:border-slate-700 text-center">الناقص</th>
+                                            <th class="px-3 py-2 border border-slate-200 dark:border-slate-700 text-center">إجراء</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody>
+                                        <template x-for="u in getUnfilledCoverage()" :key="u.key">
+                                            <tr class="hover:bg-rose-50/50 dark:hover:bg-rose-950/20">
+                                                <td class="px-3 py-2 border border-slate-200 dark:border-slate-700 font-bold" x-text="formatDateArabic(u.date)"></td>
+                                                <td class="px-3 py-2 border border-slate-200 dark:border-slate-700" x-text="u.periodLabel"></td>
+                                                <td class="px-3 py-2 border border-slate-200 dark:border-slate-700 font-bold" :class="u.type === 'committee' ? 'text-slate-900 dark:text-white' : 'text-amber-700 dark:text-amber-400'" x-text="u.title"></td>
+                                                <td class="px-3 py-2 border border-slate-200 dark:border-slate-700" x-text="u.subject || '—'"></td>
+                                                <td class="px-3 py-2 border border-slate-200 dark:border-slate-700 text-center font-extrabold text-rose-600" x-text="u.missing + ' من ' + u.needed"></td>
+                                                <td class="px-3 py-2 border border-slate-200 dark:border-slate-700 text-center">
+                                                    <button type="button" @click="openUnfilledInDaily(u)" class="px-2.5 py-1 rounded-md bg-primary-600 hover:bg-primary-700 text-white text-[11px] font-bold">فتح كشف اليوم</button>
+                                                </td>
+                                            </tr>
+                                        </template>
+                                    </tbody>
+                                </table>
+                            </div>
+                        </div>
+                    </template>
+                </div>
             </section>
 
             <!-- Tab 6: Daily View & SMS/WhatsApp Gateway -->
@@ -6636,6 +6687,64 @@
                 },
 
                 // طباعة كشف الاستثناءات (استبعاد التخصصات + استبعاد المعلمين)
+                // القاعات/الخانات غير الموزعة حاليًا (تُحسب من البيانات الفعلية، فتتحدث مع أي تعديل يدوي)
+                getUnfilledCoverage() {
+                    const exams = this.exams || [];
+                    const examById = new Map(exams.map(e => [String(e.id), e]));
+                    const classById = new Map((this.schoolClasses || []).map(c => [String(c.id), c]));
+                    const teacherIds = new Set((this.teachers || []).map(t => String(t.id)));
+                    const need = new Map();
+                    exams.forEach(exam => {
+                        (Array.isArray(exam.selectedClasses) ? exam.selectedClasses : []).forEach(classId => {
+                            if (!classById.has(String(classId))) return;
+                            const key = (exam.date || '') + '|' + String(classId) + '|' + String(exam.period || '');
+                            const cur = need.get(key) || { date: exam.date || '', period: String(exam.period || ''), classId, needed: 0, subjects: new Set(), assigned: 0 };
+                            cur.needed = Math.max(cur.needed, parseInt(exam.observersNeeded || 0) || 0);
+                            if (exam.subject) cur.subjects.add(exam.subject);
+                            need.set(key, cur);
+                        });
+                    });
+                    const roleCount = new Map();
+                    (this.assignments || []).forEach(a => {
+                        const ex = examById.get(String(a.examId));
+                        if (!ex || !a.teacherId || !teacherIds.has(String(a.teacherId))) return;
+                        if (a.role === 'observer') {
+                            const key = (ex.date || '') + '|' + String(a.classId) + '|' + String(ex.period || '');
+                            const cur = need.get(key);
+                            if (cur) cur.assigned++;
+                        } else if (a.role === 'floor' || a.role === 'backup') {
+                            const key = (ex.date || '') + '|' + String(ex.period || '') + '|' + a.role;
+                            roleCount.set(key, (roleCount.get(key) || 0) + 1);
+                        }
+                    });
+                    const items = [];
+                    need.forEach(cur => {
+                        const missing = cur.needed - cur.assigned;
+                        if (missing <= 0) return;
+                        const c = classById.get(String(cur.classId)) || {};
+                        items.push({ key: 'c|' + cur.date + '|' + cur.classId + '|' + cur.period, type: 'committee', date: cur.date, period: cur.period,
+                            periodLabel: this.getPeriodLabel(cur.date, cur.period), title: (c.committeeName || 'لجنة') + ' — ' + (c.className || ''),
+                            subject: [...cur.subjects].join('، '), missing, needed: cur.needed });
+                    });
+                    const st = this.smartSettings || {};
+                    const num = (v, d) => Number.isFinite(parseInt(v)) ? Math.max(0, parseInt(v)) : d;
+                    [...new Set(exams.map(e => e.date).filter(Boolean))].forEach(date => {
+                        this.getDailyPeriodsList(date).forEach((p, pi) => {
+                            [['floor', pi === 0 ? num(st.floorObservers, 1) : num(st.floorObservers2, 1), 'مراقب الدور'], ['backup', pi === 0 ? num(st.backupObservers, 2) : num(st.backupObservers2, 2), 'الاحتياط']].forEach(([role, n, label]) => {
+                                const missing = n - (roleCount.get(date + '|' + p + '|' + role) || 0);
+                                if (missing > 0) items.push({ key: role + '|' + date + '|' + p, type: role, date, period: p, periodLabel: this.getPeriodLabel(date, p), title: label, subject: '', missing, needed: n });
+                            });
+                        });
+                    });
+                    items.sort((a, b) => String(a.date).localeCompare(String(b.date)) || this.periodRank(a.period) - this.periodRank(b.period) || (a.type === 'committee' ? 0 : 1) - (b.type === 'committee' ? 0 : 1) || String(a.title).localeCompare(String(b.title), 'ar', { numeric: true }));
+                    return items;
+                },
+                openUnfilledInDaily(item) {
+                    const ex = (this.exams || []).find(e => e.date === item.date && String(e.period || '') === String(item.period || '')) || (this.exams || []).find(e => e.date === item.date);
+                    if (ex) this.selectedDailyExamId = String(ex.id);
+                    this.currentTab = 'daily-view';
+                },
+
                 getExamDatesSorted() {
                     return [...new Set((this.exams || []).map(e => e.date).filter(Boolean))].sort();
                 },
