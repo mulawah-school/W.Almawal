@@ -4443,6 +4443,8 @@
                         .slice(0, 8);
                 },
                 ensureEightGrade12Classes() {
+                    // لم تعد شعب الثاني عشر تُنشأ تلقائيًا: المدرسة تضيف شعبها بنفسها وتحذف ما لا تحتاجه
+                    return false;
                     if (!Array.isArray(this.schoolClasses)) this.schoolClasses = [];
                     // لا تُكمَّل لجان الثاني عشر تلقائيًا إلا لمدرسة أضافت صفًا من الثاني عشر
                     if (!this.schoolClasses.some(c => String(this.getGradeKeyFromClassName(c.className)) === '12')) return false;
