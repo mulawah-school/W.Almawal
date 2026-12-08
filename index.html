@@ -2956,7 +2956,7 @@
                             <span class="px-3 py-1 rounded-full bg-emerald-100 text-emerald-700 dark:bg-emerald-900/40 dark:text-emerald-300">
                                 إجمالي الطلاب: <strong x-text="getAllExamsTotalStudents()"></strong>
                             </span>
-                            <button type="button" @click="printStatsBlock('stats-exam-schedule-block', 'جدول الاختبارات', true)" class="no-print px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-900 text-white text-xs font-bold inline-flex items-center gap-1.5"><i class="fa-solid fa-print"></i> طباعة</button>
+                            <button type="button" @click="printExamScheduleOnePage()" class="no-print px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-900 text-white text-xs font-bold inline-flex items-center gap-1.5"><i class="fa-solid fa-print"></i> طباعة</button>
                         </div>
                     </div>
                     <div class="overflow-x-auto" id="stats-exam-schedule-block">
@@ -3044,7 +3044,7 @@
                 <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-3">
                     <div>
                         <h3 class="text-md font-bold text-slate-900 dark:text-white flex items-center gap-2"><i class="fa-solid fa-table-cells-large text-primary-500"></i> كشف عام للمعلمين حسب اللجان والصفوف <span class="text-[11px] text-red-500">(بدون أعضاء الكنترول)</span></h3>
-                        <p class="text-xs text-slate-500 mt-1">الأسماء في العمود الأول، واللجان مع الصفوف في الصف العلوي، وتظهر علامة صح عند دخول المعلم لتلك اللجنة خلال الامتحانات. لا يشمل الكشف أعضاء الكنترول.</p>
+                        <p class="text-xs text-slate-500 mt-1">الأسماء في العمود الأول، واللجان مع الصفوف في الصف العلوي، ويظهر داخل الخانة تاريخ دخول المعلم لتلك اللجنة (يوم/شهر). لا يشمل الكشف أعضاء الكنترول.</p>
                     </div>
                     <button @click="printTeacherDutySummary()" class="no-print bg-slate-800 hover:bg-slate-900 text-white px-4 py-2 rounded-xl text-xs font-bold flex items-center gap-2 transition-all">
                         <i class="fa-solid fa-print"></i>
@@ -3054,7 +3054,7 @@
                 <div id="teacher-duty-summary-print" class="print-area border border-slate-200 dark:border-slate-700 rounded-2xl overflow-hidden mb-8 bg-white dark:bg-slate-800">
                     <div class="hidden print:block text-center p-4 border-b border-slate-200">
                         <h2 class="text-xl font-extrabold">كشف عام للمعلمين حسب اللجان والصفوف - بدون أعضاء الكنترول</h2>
-                        <p class="text-sm mt-1">✓ تعني أن المعلم دخل هذه اللجنة خلال فترة الامتحانات</p>
+                        <p class="text-sm mt-1">التاريخ داخل الخانة = يوم مراقبة المعلم في اللجنة</p>
                     </div>
                     <div class="overflow-x-auto">
                         <table class="w-full text-center text-[11px] border-collapse">
@@ -3080,7 +3080,7 @@
                                         </td>
                                         <template x-for="col in getGeneralDutyMatrixColumns()" :key="t.id + '-' + col.classId">
                                             <td class="px-0.5 py-0.5 border-r border-slate-100 dark:border-slate-700 align-middle">
-                                                <span x-show="hasTeacherObserverInCommittee(t.id, col.classId)" class="inline-flex items-center justify-center w-5 h-5 rounded border border-emerald-300 bg-emerald-50 text-emerald-700 dark:bg-emerald-900/30 dark:text-emerald-300 font-extrabold text-xs">✓</span>
+                                                <template x-for="d in getTeacherCommitteeDates(t.id, col.classId)" :key="d"><span class="inline-flex items-center justify-center px-1 h-5 my-0.5 rounded border border-emerald-300 bg-emerald-50 text-emerald-700 dark:bg-emerald-900/30 dark:text-emerald-300 font-extrabold text-[10px] whitespace-nowrap" x-text="d"></span></template>
                                             </td>
                                         </template>
                                         <td class="px-2 py-2 text-center font-extrabold text-emerald-700 dark:text-emerald-300 border-r border-slate-100 dark:border-slate-700" x-text="getTeacherDutyDaysCount(t.id)"></td>
@@ -6258,7 +6258,7 @@
                         return dur.get(k);
                     };
                     const per = new Map();
-                    const get = id => { const k = String(id); let x = per.get(k); if (!x) { x = { dates: new Set(), hours: 0, count: 0, floor: 0, backup: 0, committees: new Set() }; per.set(k, x); } return x; };
+                    const get = id => { const k = String(id); let x = per.get(k); if (!x) { x = { dates: new Set(), hours: 0, count: 0, floor: 0, backup: 0, committees: new Set(), cDates: new Map() }; per.set(k, x); } return x; };
                     assigns.forEach(a => {
                         const x = get(a.teacherId);
                         if (a.role === 'floor') { x.floor++; return; }
@@ -6268,11 +6268,11 @@
                         x.count++;
                         x.committees.add(String(a.classId));
                         if (ex) {
-                            if (ex.date) x.dates.add(ex.date);
+                            if (ex.date) { x.dates.add(ex.date); const ck = String(a.classId); if (!x.cDates.has(ck)) x.cDates.set(ck, new Set()); x.cDates.get(ck).add(ex.date); }
                             x.hours += committeeDuration(ex.date, a.classId, String(ex.period || '')) || parseFloat(ex.duration || 0);
                         }
                     });
-                    const idx = { key, at: now, per, empty: { dates: new Set(), hours: 0, count: 0, floor: 0, backup: 0, committees: new Set() } };
+                    const idx = { key, at: now, per, empty: { dates: new Set(), hours: 0, count: 0, floor: 0, backup: 0, committees: new Set(), cDates: new Map() } };
                     window.__smStatsCache = idx;
                     return idx;
                 },
@@ -6372,6 +6372,12 @@
                             committeeName: cls ? cls.committeeName : this.getCommitteeNameByClass(classId)
                         };
                     }).sort((a, b) => String(a.committeeName || '').localeCompare(String(b.committeeName || ''), 'ar', { numeric: true }));
+                },
+                // تواريخ مراقبة المعلم في لجنة معينة بصيغة يوم/شهر (مرتبة)
+                getTeacherCommitteeDates(teacherId, classId) {
+                    const set = (this.teacherStat(teacherId).cDates || new Map()).get(String(classId));
+                    if (!set) return [];
+                    return [...set].sort().map(d => { const m = String(d).match(/^(\d{4})-(\d{1,2})-(\d{1,2})/); return m ? (+m[3]) + '/' + (+m[2]) : String(d); });
                 },
                 hasTeacherObserverInCommittee(teacherId, classId) {
                     return this.teacherStat(teacherId).committees.has(String(classId));;
@@ -6663,11 +6669,15 @@
                         .lh-title{text-align:center;font-size:16px;font-weight:800;color:#1e3a8a;margin:4px 0 2px;} .lh-sub{text-align:center;font-size:11px;color:#475569;margin-bottom:8px;}
                         .lh-sign{display:flex;justify-content:space-between;margin-top:12px;font-weight:800;font-size:12px;}`;
                 },
-                openSchoolPrint(bodyHtml, landscape, extraCss = '') {
+                openSchoolPrint(bodyHtml, landscape, extraCss = '', opts = {}) {
                     const head = this.controlHeadTeacher ? this.controlHeadTeacher.name : '';
                     const w = window.open('', '_blank');
                     if (!w) { this.showToast('تعذر فتح نافذة الطباعة. يرجى السماح بالنوافذ المنبثقة.', 'error'); return; }
                     const pw = landscape ? 297 - 16 : 210 - 16;
+                    const ph = landscape ? 210 - 16 : 297 - 16;
+                    const onePage = !!(opts && opts.onePage);
+                    const compactCss = (opts && opts.compact) ? `.lh{padding-bottom:2px;margin-bottom:2px;border-bottom-width:1px;} .lh-side{font-size:9px;line-height:1.35;} .lh-logo{height:30px;} .lh-title{font-size:13px;margin:1px 0;} .lh-sub{font-size:9px;margin-bottom:3px;} .lh-sign{margin-top:4px;font-size:10px;}` : '';
+                    const onePageCss = onePage ? `#fit{width:1100px;min-width:0;}` : '';
                     w.document.write(`<!DOCTYPE html><html lang="ar" dir="rtl"><head><meta charset="UTF-8"><title>طباعة</title><style>
                         @page{size:A4 ${landscape ? 'landscape' : 'portrait'};margin:8mm;}
                         ${this.schoolPrintCss()}
@@ -6678,20 +6688,52 @@
                         thead{display:table-header-group;} tr{break-inside:avoid;}
                         span.chip,.rounded-md,.rounded-full,.rounded-lg{display:inline-block;border:1px solid #94a3b8;border-radius:4px;padding:1px 4px;margin:1px;font-size:10px;}
                         svg,i.fa-solid,i.fa-brands{display:none;}
+                        ${compactCss}
+                        ${onePageCss}
                         ${extraCss}
                     </style></head><body><div id="fit">${bodyHtml}<div class="lh-sign"><span>رئيس الكنترول: ${String(head).replace(/</g, '&lt;')}</span><span>التوقيع: ....................</span></div></div>
-                    <script>(function(){var MM=96/25.4,pw=${pw}*MM;var f=document.getElementById('fit');var k=Math.min(1,pw/f.scrollWidth)*0.98;f.style.zoom=k;setTimeout(function(){window.focus();window.print();},300);})();<\/script>
+                    <script>(function(){var MM=96/25.4,pw=${pw}*MM;var f=document.getElementById('fit');var k=Math.min(1,pw/f.scrollWidth)*0.98;${onePage ? `k=Math.min(pw/f.scrollWidth,(${ph}*MM)/f.scrollHeight)*0.96;` : ''}f.style.zoom=k;${onePage ? `for(var i=0;i<12&&f.getBoundingClientRect().height>${ph}*MM-4;i++){k*=0.96;f.style.zoom=k;}` : ''}setTimeout(function(){window.focus();window.print();},300);})();<\/script>
                     </body></html>`);
                     w.document.close();
                 },
-                printStatsBlock(elId, title, landscape) {
+                printStatsBlock(elId, title, landscape, opts = {}) {
                     const el = document.getElementById(elId);
                     if (!el) return;
                     const clone = el.cloneNode(true);
                     clone.querySelectorAll('template, script, button, select, input, .no-print').forEach(n => n.remove());
                     clone.querySelectorAll('[style*="display: none"]').forEach(n => n.remove());
                     clone.querySelectorAll('*').forEach(n => { [...n.attributes].forEach(at => { if (/^(x-|:|@)/.test(at.name)) n.removeAttribute(at.name); }); });
-                    this.openSchoolPrint(this.schoolLetterheadHtml(title, '') + clone.innerHTML, !!landscape);
+                    this.openSchoolPrint(this.schoolLetterheadHtml(title, '') + clone.innerHTML, !!landscape, '', opts);
+                },
+                // جدول الاختبارات في صفحة واحدة A4 أفقي بترويسة مصغرة
+                printExamScheduleOnePage() {
+                    const esc = (v) => String(v == null ? '' : v).replace(/[&<>"]/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[ch]));
+                    const rows = this.getStatsExamDisplayRows() || [];
+                    const days = [];
+                    rows.forEach(r => {
+                        if (r.type === 'day') days.push({ date: r.date, exams: [] });
+                        else if (r.type === 'exam') { if (!days.length) days.push({ date: r.exam.date, exams: [] }); days[days.length - 1].exams.push(r.exam); }
+                    });
+                    let body = '', totalStudents = 0, totalExams = 0;
+                    days.forEach((d, di) => {
+                        const dateParts = String(d.date || '').split('-');
+                        const dShort = dateParts.length === 3 ? `${+dateParts[2]}/${+dateParts[1]}/${dateParts[0]}` : esc(d.date);
+                        const dayName = esc((this.formatDateArabic(d.date) || '').split('،')[0]);
+                        d.exams.forEach((ex, i) => {
+                            totalExams++;
+                            const cls = (ex.selectedClasses || []).map(c => esc(this.getClassName(c))).join('، ') || '—';
+                            const st = Number(this.getExamTotalStudents(ex)) || 0; totalStudents += st;
+                            body += `<tr class="${di % 2 ? 'alt' : ''}">${i === 0 ? `<td class="dt" rowspan="${d.exams.length}"><b>${dayName}</b><br>${dShort}</td>` : ''}
+                                <td class="sb">${esc(ex.subject)}</td><td class="c">${esc(this.getExamStartTimeText(ex.period))}</td><td class="c">${esc(ex.duration)} س</td>
+                                <td class="cls">${cls}</td><td class="c">${this.getExamCommitteeCount(ex)}</td><td class="c">${esc(ex.observersNeeded)}</td><td class="c">${st}</td></tr>`;
+                        });
+                    });
+                    if (!body) body = '<tr><td colspan="8" class="c">لا يوجد جدول اختبارات</td></tr>';
+                    const html = this.schoolLetterheadHtml('جدول الاختبارات', `عدد الأيام: ${days.length} — عدد الاختبارات: ${totalExams} — إجمالي الطلاب: ${totalStudents}`) +
+                        `<table class="ex"><thead><tr><th>اليوم والتاريخ</th><th>المادة</th><th>وقت البدء</th><th>المدة</th><th>الصفوف</th><th>اللجان</th><th>مراقبين/لجنة</th><th>الطلاب</th></tr></thead><tbody>${body}</tbody></table>`;
+                    const css = `table.ex th,table.ex td{padding:2px 4px;font-size:11px;line-height:1.25;} table.ex td.c{text-align:center;white-space:nowrap;} table.ex td.dt{text-align:center;white-space:nowrap;background:#eef2ff;font-size:11px;}
+                        table.ex td.sb{font-weight:800;white-space:nowrap;} table.ex td.cls{font-size:10px;} table.ex tr.alt td{background:#f8fafc;} table.ex tr.alt td.dt{background:#e0e7ff;}`;
+                    this.openSchoolPrint(html, true, css, { onePage: true, compact: true });
                 },
                 printStatsSummary() {
                     const control = (this.teachers || []).filter(t => t.inControl).length;
@@ -6722,11 +6764,11 @@
                     const pages = parts.map((list, pi) => {
                         const rows = list.map(t => {
                             n++;
-                            const cells = columns.map(col => this.hasTeacherObserverInCommittee(t.id, col.classId) ? '<td class="ck">✓</td>' : '<td></td>').join('');
+                            const cells = columns.map(col => { const ds = this.getTeacherCommitteeDates(t.id, col.classId); return ds.length ? `<td class="ck">${ds.map(esc).join('<br>')}</td>` : '<td></td>'; }).join('');
                             return `<tr><td class="n">${n}</td><td class="tn">${esc(t.name || '')}</td>${cells}<td class="s"><b>${this.getTeacherDutyDaysCount(t.id)}</b></td><td class="s">${this.getTeacherTotalHours(t.id)}</td></tr>`;
                         }).join('');
                         return `<section class="page"><div class="fit">
-                            ${this.schoolLetterheadHtml('كشف عام للمعلمين حسب اللجان والصفوف', `✓ دخول المعلم اللجنة خلال فترة الامتحانات — بدون أعضاء الكنترول — عدد المعلمين: ${teachers.length} — عدد اللجان: ${columns.length} — صفحة ${pi + 1} من ${parts.length}`)}
+                            ${this.schoolLetterheadHtml('كشف عام للمعلمين حسب اللجان والصفوف', `التاريخ داخل الخانة = يوم مراقبة المعلم في اللجنة — بدون أعضاء الكنترول — عدد المعلمين: ${teachers.length} — عدد اللجان: ${columns.length} — صفحة ${pi + 1} من ${parts.length}`)}
                             <table class="m"><thead><tr><th>م</th><th>اسم المعلم</th>${headerCells}<th>أيام</th><th>ساعات</th></tr></thead><tbody>${rows}</tbody></table>
                             ${pi === parts.length - 1 ? `<div class="lh-sign"><span>رئيس الكنترول: ${esc(head)}</span><span>التوقيع: ....................</span></div>` : ''}
                         </div></section>`;
@@ -6748,7 +6790,7 @@
                         .cl{font-size:8px;color:#334155;font-weight:700;}
                         td.n{width:1px;color:#475569;}
                         td.tn{width:1px;text-align:right;white-space:nowrap;font-weight:700;padding-left:6px;}
-                        td.ck{font-size:13px;font-weight:900;color:#047857;background:#d1fae5;}
+                        td.ck{font-size:10px;white-space:nowrap;font-weight:900;color:#047857;background:#d1fae5;}
                         td.s{width:1px;white-space:nowrap;padding:1px 4px;}
                         tr:nth-child(even) td{background-color:rgba(241,245,249,.6);}
                         tr:nth-child(even) td.ck{background:#d1fae5;}
