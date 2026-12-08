@@ -276,6 +276,66 @@
             }
             return r;
         }
+        // ===== منع الكتابة فوق تعديلات جهاز آخر =====
+        // آخر نسخة من بيانات المراقب الذكي يعرفها هذا الجهاز (حُمّلت أو حفظها هو)
+        window.__smSyncedRev = null;
+        window.__smCurrentAppDataRev = () => { const c = knownDocs.get('monitoring/appData'); return c && !c.missing ? c.rev : null; };
+        async function fetchRemoteAppDataIfChanged() {
+            if (!window.currentSchoolId) return null;
+            const synced = window.__smSyncedRev;
+            if (synced == null) return null;
+            const path = 'monitoring/appData';
+            const c = knownDocs.get(path); if (c) c.at = 0;
+            const snap = await getDoc(fbDoc(db, 'schools', window.currentSchoolId, 'monitoring', 'appData'));
+            const now = knownDocs.get(path); const rev = now && !now.missing ? now.rev : null;
+            if (!snap.exists() || !rev || String(rev) === String(synced)) return null;
+            if (ownWriteRevs.has(path) && ownWriteRevs.get(path).has(rev)) { window.__smSyncedRev = rev; return null; }
+            return { rev, data: snap.data() };
+        }
+        function applyRemoteAppData(remote, notify) {
+            try {
+                const app = window.monitoringDistributionApp;
+                if (!app || !remote || !remote.data) return false;
+                window.__smRemoteAppliedAt = Date.now();
+                app.applyAppState(remote.data);
+                window.__smSyncedRev = remote.rev;
+                try { app.safeSaveLocalSnapshot(app.getSerializableState()); } catch (e) {}
+                try { app.syncControlBridgeData(); } catch (e) {}
+                window.__smDataVersion = (window.__smDataVersion || 0) + 1;
+                if (notify && typeof app.showToast === 'function') app.showToast(notify, 'error');
+                return true;
+            } catch (e) { console.warn('تعذر تطبيق بيانات الجهاز الآخر', e); return false; }
+        }
+        // يُستدعى قبل أي حفظ: إن عدّل جهاز آخر البيانات منذ آخر مزامنة، نأخذ نسخته ولا نكتب فوقها
+        window.__smGuardBeforeSave = async function() {
+            try {
+                const remote = await fetchRemoteAppDataIfChanged();
+                if (!remote) return true;
+                applyRemoteAppData(remote, 'تم تعديل بيانات المدرسة من جهاز آخر، فتم تحديث الشاشة بآخر نسخة. لم يُحفظ تعديلك الأخير — أعد إدخاله من فضلك.');
+                return false;
+            } catch (e) { return true; }
+        };
+        // تحديث تلقائي للشاشة عندما يعدّل جهاز آخر (كل 20 ثانية، وعند الرجوع للصفحة)
+        window.__smCheckRemoteNow = async function() {
+            try {
+                const app = window.monitoringDistributionApp;
+                if (!app || !window.__smCloudLoadOk || document.visibilityState === 'hidden') return;
+                if (app.cloudSaveTimer || app.isLoadingCloudData || monitoringPayloadSaveInFlight || monitoringPayloadDebounced) return;
+                const remote = await fetchRemoteAppDataIfChanged();
+                if (remote) applyRemoteAppData(remote, 'تم تحديث البيانات بآخر تعديلات من جهاز آخر.');
+            } catch (e) {}
+        };
+        setInterval(() => window.__smCheckRemoteNow(), 20000);
+        document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') setTimeout(() => window.__smCheckRemoteNow(), 500); });
+        // نسخة احتياطية محلية من آخر بيانات غير فارغة لكل مدرسة (لا تُمسح عند تحميل نسخة فارغة)
+        try {
+            const sid0 = String(new URLSearchParams(location.search).get('s') || '').trim();
+            if (/^[a-z0-9]{6,40}$/i.test(sid0)) {
+                const raw0 = localStorage.getItem('monitoring_distribution_full_state_v4_' + sid0);
+                const st0 = raw0 ? JSON.parse(raw0) : null;
+                if (st0 && ((st0.teachers || []).length || (st0.schoolClasses || []).length)) localStorage.setItem('sm_rescue_' + sid0, raw0);
+            }
+        } catch (e) {}
         // تتبع آخر تعديل يدوي في شاشات الكنترول
         document.addEventListener('input', (e) => { if (e.target && e.target.closest && e.target.closest('#control-main')) window.__controlLastLocalEdit = Date.now(); }, true);
         document.addEventListener('change', (e) => { if (e.target && e.target.closest && e.target.closest('#control-main')) window.__controlLastLocalEdit = Date.now(); }, true);
@@ -539,6 +599,9 @@
             let state = payload && payload.state ? payload.state : payload;
             if (!state || typeof state !== 'object') return false;
             if (!monitoringCloudWriteAllowed(state)) return false;
+            // حالة أُخذت قبل تحديثها من جهاز آخر: لا تُرفع (حتى لا تكتب فوق التعديلات الأحدث)
+            if (payload && payload.clientSavedAt && window.__smRemoteAppliedAt && Number(payload.clientSavedAt) <= window.__smRemoteAppliedAt) return false;
+            if (typeof window.__smGuardBeforeSave === 'function' && !(await window.__smGuardBeforeSave())) return false;
             try {
                 state = cleanCloudValue(state);
                 const stateString = JSON.stringify(state);
@@ -546,13 +609,14 @@
                 try { localStorage.setItem(`monitoring_distribution_full_state_v4_${window.currentSchoolId}`, stateString); } catch(e) {}
                 try { window.__LAST_MONITORING_STATE_STRING = stateString; } catch(e) {}
                 const nowIso = new Date().toISOString();
-                await setDoc(fbDoc(db, 'schools', window.currentSchoolId, 'monitoring', 'appData'), {
+                const savedR = await setDoc(fbDoc(db, 'schools', window.currentSchoolId, 'monitoring', 'appData'), {
                     ...state,
                     updatedAt: serverTimestamp(),
                     updatedAtLocal: nowIso,
                     forcedSaveReason: options.reason || payload.reason || 'payload_direct_save',
                     clientSavedAt: payload.clientSavedAt || Date.now()
                 }, { merge: true });
+                if (savedR && savedR.rev) window.__smSyncedRev = savedR.rev;
                 const teachers = Array.isArray(state.teachers) ? state.teachers : (Array.isArray(payload.teachers) ? payload.teachers : null);
                 if (teachers) {
                     await setDoc(fbDoc(db, 'schools', window.currentSchoolId, 'monitoring', 'teachers'), {
@@ -3948,11 +4012,13 @@
                             if (showStatus && typeof window.updateCloudStatus === 'function') window.updateCloudStatus('محفوظ محليًا — بانتظار تحميل بيانات السحابة', 'loading');
                             return false;
                         }
-                        await setDoc(
+                        if (typeof window.__smGuardBeforeSave === 'function' && !(await window.__smGuardBeforeSave())) return false;
+                        const savedR = await setDoc(
                             doc(db, 'schools', window.currentSchoolId, 'monitoring', 'appData'),
                             { ...state, updatedAt: serverTimestamp(), updatedAtLocal: new Date().toISOString() },
                             { merge: true }
                         );
+                        if (savedR && savedR.rev) window.__smSyncedRev = savedR.rev;
                         if (showStatus && typeof window.updateCloudStatus === 'function') window.updateCloudStatus('تم الحفظ', 'success');
                         return true;
                     } catch (e) {
@@ -3980,6 +4046,28 @@
                     this.safeLocalSet(scopedTeachersKey, JSON.stringify(this.teachers));
                 },
 
+                // إذا كانت السحابة فارغة (بلا معلمين ولا لجان) وهذا الجهاز يحمل نسخة فيها بيانات: نعرض استرجاعها
+                findLocalRescueCandidate(cloudData) {
+                    try {
+                        const ct = (cloudData.teachers || []).length, cc = (cloudData.schoolClasses || []).length;
+                        if (ct > 0 || cc > 0 || !window.currentSchoolId) return null;
+                        const cands = [];
+                        try { cands.push(this.getSerializableState()); } catch (e) {}
+                        try { const raw = localStorage.getItem('sm_rescue_' + window.currentSchoolId); if (raw) cands.push(JSON.parse(raw)); } catch (e) {}
+                        let best = null, bestScore = 0;
+                        cands.forEach(c => { const sc = c ? (c.teachers || []).length + (c.schoolClasses || []).length : 0; if (sc > bestScore) { best = c; bestScore = sc; } });
+                        return best ? JSON.parse(JSON.stringify(best)) : null;
+                    } catch (e) { return null; }
+                },
+                offerLocalRescue(local) {
+                    const t = (local.teachers || []).length, c = (local.schoolClasses || []).length, a = (local.assignments || []).length;
+                    const ok = window.confirm(`تنبيه: بيانات المدرسة في السحابة فارغة، لكن هذا الجهاز يحتفظ بنسخة سابقة فيها:\n• ${t} معلماً\n• ${c} لجنة/صفاً\n• ${a} تكليف مراقبة\n\nهل تريد استرجاع هذه النسخة ورفعها للسحابة؟`);
+                    if (!ok) return;
+                    this.applyAppState(local);
+                    this.safeSaveLocalSnapshot(this.getSerializableState());
+                    this.syncControlBridgeData();
+                    Promise.resolve(this.saveCloudDataNow(true, true)).then(r => { if (r) this.showToast('تم استرجاع بيانات المدرسة ورفعها للسحابة بنجاح ✅'); });
+                },
                 async loadCloudData() {
                     this.ensureParentCloudBridge();
                     if (this.isLoadingCloudData || this.cloudDataLoadedOnce) return;
@@ -3998,9 +4086,12 @@
                         const snap = await getDoc(ref);
                         const snapData = snap.exists() ? snap.data() : null;
                         if (snap.exists() && snapData && typeof snapData === 'object' && Object.keys(snapData).length) {
+                            const rescue = this.findLocalRescueCandidate(snapData);
                             this.applyAppState(snapData);
                             loadedOk = true;
                             window.__smCloudLoadOk = true;
+                            if (typeof window.__smCurrentAppDataRev === 'function') window.__smSyncedRev = window.__smCurrentAppDataRev();
+                            if (rescue) setTimeout(() => this.offerLocalRescue(rescue), 1200);
                             this.migrateLegacySubjectCountsToGrade11Optional();
                             this.ensureAllGrade11OptionalRows();
                             const officialSeeded = this.seedOfficialScheduleIfNeeded();
