@@ -483,7 +483,7 @@
                 if (again && !stopped) { again = false; tick(); return; }
                 schedule();
             };
-            const schedule = () => { if (!stopped) { clearTimeout(timer); const iv = fast ? FAST_POLL_MS : CLOUD_POLL_MS; const now = Date.now(); let wait = Math.ceil((now + 500) / iv) * iv - now; timer = setTimeout(tick, wait); } };
+            const schedule = () => { if (!stopped) { clearTimeout(timer); const iv = fast ? FAST_POLL_MS : (/\/signatures$/.test(String(ref.path || '')) ? 12000 : CLOUD_POLL_MS); const now = Date.now(); let wait = Math.ceil((now + 500) / iv) * iv - now; timer = setTimeout(tick, wait); } };
             const entry = { path: ref.path, kick: () => { if (!stopped) tick(); } };
             liveListeners.add(entry);
             tick();
