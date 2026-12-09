@@ -908,13 +908,194 @@
             if (scopedCollections.includes(first)) return ['schools', window.currentSchoolId, ...args];
             return args;
         }
+        // ===================== Firebase Firestore: مزامنة لحظية لبيانات الكنترول اليومية =====================
+        // exam_records (كشف اليوم والتواقيع) تُقرأ وتُكتب في Firestore لحظيًا، مع نسخة احتياطية في السكربت.
+        // إن تعذر Firebase لأي سبب يعود البرنامج تلقائيًا للعمل بالسكربت كما كان.
+        const FS_CONFIG = {
+            apiKey: "AIzaSyCwLfHT-fI9nUzB2QbIx2sgLy54etwehdQ",
+            authDomain: "smart-monitor-55b70.firebaseapp.com",
+            projectId: "smart-monitor-55b70",
+            storageBucket: "smart-monitor-55b70.firebasestorage.app",
+            messagingSenderId: "689205463784",
+            appId: "1:689205463784:web:0cce5f32f24819abbe175d"
+        };
+        const FS_SDK = 'https://www.gstatic.com/firebasejs/10.12.2/';
+        const FS_SIG_MAPS = ['signatures', 'dailySignatures', 'controlSignatures', 'proctoringSignatures', 'receivingSignatures', 'absenceSignatures'];
+        const fsUsesPath = (p) => /^exam_records\/[^/]+(\/signatures(\/[^/]+)?)?$/.test(String(p || ''));
+        let fsApi = null;
+        let fsDisabled = !!OFFLINE || /[?&]nofs=1/.test(location.search);
+        const fsReady = fsDisabled ? Promise.resolve(null) : (async () => {
+            try {
+                const tmo = (p, ms) => Promise.race([p, new Promise((_, r) => setTimeout(() => r(new Error('FS_LOAD_TIMEOUT')), ms))]);
+                const [appMod, m] = await tmo(Promise.all([import(FS_SDK + 'firebase-app.js'), import(FS_SDK + 'firebase-firestore.js')]), 10000);
+                const app = appMod.initializeApp(FS_CONFIG);
+                let fdb;
+                try { fdb = m.initializeFirestore(app, { ignoreUndefinedProperties: true, localCache: m.persistentLocalCache({ tabManager: m.persistentMultipleTabManager() }) }); }
+                catch (e) { fdb = m.initializeFirestore(app, { ignoreUndefinedProperties: true }); }
+                fsApi = { db: fdb, m };
+                window.__fsActive = true;
+                return fsApi;
+            } catch (e) { console.warn('Firebase غير متاح — العمل بالسكربت', e); fsDisabled = true; return null; }
+        })();
+        window.__fsReady = fsReady;
+        async function fsGet() { if (fsDisabled) return null; const a = await fsReady; return a && !fsDisabled ? a : null; }
+        function fsRefOf(ref) { const segs = String(ref.path).split('/'); return segs; }
+        function fsDocRef(a, segs) { return a.m.doc(a.db, 'schools', window.currentSchoolId, ...segs); }
+        function fsCollRef(a, segs) { return a.m.collection(a.db, 'schools', window.currentSchoolId, ...segs); }
+        function fsTo(a, v, inArray) {
+            if (isSentinelValue(v)) {
+                if (v.__sv === 'ts') return inArray ? { seconds: Math.floor(Date.now() / 1000), nanoseconds: 0, iso: new Date().toISOString() } : a.m.serverTimestamp();
+                if (v.__sv === 'union') return a.m.arrayUnion(...(v.v || []).map(x => fsTo(a, x, true)));
+                return null;
+            }
+            if (Array.isArray(v)) return v.map(x => Array.isArray(x) ? { __arr: x.map(y => fsTo(a, y, true)) } : fsTo(a, x, true));
+            if (isPlainValue(v)) { const o = {}; Object.keys(v).forEach(k => { if (k === '' || v[k] === undefined) return; o[k] = fsTo(a, v[k], false); }); return o; }
+            return v === undefined ? null : v;
+        }
+        function fsFrom(v) {
+            if (v && typeof v === 'object' && typeof v.toMillis === 'function' && 'seconds' in v) { const ms = v.toMillis(); return { seconds: Math.floor(ms / 1000), nanoseconds: (ms % 1000) * 1e6, iso: new Date(ms).toISOString() }; }
+            if (Array.isArray(v)) return v.map(x => (x && typeof x === 'object' && Array.isArray(x.__arr) && Object.keys(x).length === 1) ? x.__arr.map(fsFrom) : fsFrom(x));
+            if (v && typeof v === 'object') { const o = {}; Object.keys(v).forEach(k => { o[k] = fsFrom(v[k]); }); return o; }
+            return v;
+        }
+        // صور التواقيع تُحفظ في مستندات التواقيع المستقلة؛ لا نكررها داخل مستند اليوم في Firestore (حد الحجم 1MB)
+        function fsStripParent(segs, data) {
+            if (segs.length !== 2 || !data || typeof data !== 'object') return data;
+            const o = { ...data }; FS_SIG_MAPS.forEach(k => { delete o[k]; }); return o;
+        }
+        // نسخة احتياطية في السكربت (مجمّعة كل 4 ثوانٍ)
+        const fsMirror = new Map();
+        let fsMirrorTimer = null;
+        function fsMirrorFlush() {
+            fsMirrorTimer = null;
+            const items = [...fsMirror.entries()]; fsMirror.clear();
+            items.forEach(([path, it]) => {
+                const op = it.del ? { op: 'del', path } : { op: 'set', path, data: it.data, merge: !!it.merge };
+                cloudOp(op).catch(() => { if (!fsMirror.has(path)) fsMirror.set(path, it); if (!fsMirrorTimer) fsMirrorTimer = setTimeout(fsMirrorFlush, 15000); });
+            });
+        }
+        function fsMirrorQueue(path, data, merge, del) {
+            const prev = fsMirror.get(path);
+            if (del) fsMirror.set(path, { del: true });
+            else if (merge && prev && !prev.del) fsMirror.set(path, { data: mergeLocalValue(prev.data, data), merge: prev.merge });
+            else fsMirror.set(path, { data: cloneData(data), merge: !!merge });
+            if (!fsMirrorTimer) fsMirrorTimer = setTimeout(fsMirrorFlush, 4000);
+        }
+        document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden' && fsMirror.size) { clearTimeout(fsMirrorTimer); fsMirrorFlush(); } });
+        // ترحيل يوم من السكربت إلى Firestore مرة واحدة (نسخ فقط، لا حذف)
+        const fsMigrations = new Map();
+        function fsMigrateDay(a, date) {
+            const key = window.currentSchoolId + '|' + date;
+            if (fsMigrations.has(key)) return fsMigrations.get(key);
+            const p = (async () => {
+                const metaRef = a.m.doc(a.db, 'schools', window.currentSchoolId, '_fsmeta', 'day_' + date);
+                const meta = await a.m.getDoc(metaRef);
+                if (meta.exists()) return;
+                const [par, sigs] = await Promise.all([
+                    cloudOp({ op: 'get', path: 'exam_records/' + date }),
+                    cloudOp({ op: 'list', path: 'exam_records/' + date + '/signatures' })
+                ]);
+                const batch = a.m.writeBatch(a.db);
+                let n = 0;
+                if (par && par.exists && par.data) { batch.set(fsDocRef(a, ['exam_records', date]), fsTo(a, fsStripParent(['exam_records', date], par.data)), { merge: true }); n++; }
+                (sigs && sigs.docs || []).forEach(d => { if (d.data && n < 480) { batch.set(fsDocRef(a, ['exam_records', date, 'signatures', d.id]), fsTo(a, d.data), { merge: true }); n++; } });
+                batch.set(metaRef, { migratedAt: Date.now(), docs: n });
+                await batch.commit();
+            })().catch(e => { fsMigrations.delete(key); throw e; });
+            fsMigrations.set(key, p);
+            return p;
+        }
+        async function fsPrepare(ref) {
+            if (!window.currentSchoolId || !fsUsesPath(ref && ref.path)) return null;
+            const a = await fsGet(); if (!a) return null;
+            const segs = fsRefOf(ref);
+            try { await fsMigrateDay(a, segs[1]); } catch (e) { console.warn('تعذر نسخ اليوم إلى Firebase — العمل بالسكربت', e); return null; }
+            return { a, segs };
+        }
+        async function fsGetDocW(ref) {
+            const c = await fsPrepare(ref); if (!c) return getDoc(ref);
+            try {
+                const s = await c.a.m.getDoc(fsDocRef(c.a, c.segs));
+                return makeDocSnap(ref, s.exists(), s.exists() ? fsFrom(s.data()) : undefined);
+            } catch (e) { console.warn('Firestore getDoc', e); return getDoc(ref); }
+        }
+        async function fsSetDocW(ref, data, options = {}) {
+            const c = await fsPrepare(ref); if (!c) return setDoc(ref, data, options);
+            const merge = !!(options && options.merge);
+            const w = c.a.m.setDoc(fsDocRef(c.a, c.segs), fsTo(c.a, fsStripParent(c.segs, data)), { merge });
+            let failed = null;
+            w.catch(e => { failed = e; console.warn('Firestore setDoc فشل — الحفظ في السكربت', e); setDoc(ref, data, options).catch(() => {}); });
+            await Promise.race([w.catch(() => {}), new Promise(r => setTimeout(r, 1200))]);
+            if (!failed) fsMirrorQueue(ref.path, data, merge, false);
+            return { ok: true, rev: Date.now() };
+        }
+        async function fsDeleteDocW(ref) {
+            const c = await fsPrepare(ref); if (!c) return deleteDoc(ref);
+            c.a.m.deleteDoc(fsDocRef(c.a, c.segs)).catch(e => console.warn('Firestore deleteDoc', e));
+            fsMirrorQueue(ref.path, null, false, true);
+            return { ok: true };
+        }
+        async function fsGetDocsW(ref) {
+            const c = await fsPrepare(ref); if (!c) return getDocs(ref);
+            try {
+                const qs = await c.a.m.getDocs(fsCollRef(c.a, c.segs));
+                const docs = qs.docs.map(d => docFromEntry(ref, d.id, { data: fsFrom(d.data()) }));
+                return makeQuerySnap(docs, docs.map(doc => ({ type: 'added', doc })));
+            } catch (e) { console.warn('Firestore getDocs', e); return getDocs(ref); }
+        }
+        function fsOnSnapshotW(ref, next, onError) {
+            if (!fsUsesPath(ref && ref.path) || fsDisabled) return onSnapshot(ref, next, onError);
+            let stopped = false, unsub = null;
+            fsPrepare(ref).then(c => {
+                if (stopped) return;
+                if (!c) { unsub = onSnapshot(ref, next, onError); return; }
+                const { a, segs } = c;
+                const fail = (e) => { console.warn('Firestore onSnapshot — الرجوع للسكربت', e); if (!stopped) { try { unsub && unsub(); } catch (_) {} unsub = onSnapshot(ref, next, onError); } };
+                if (ref.type === 'doc') {
+                    let lastJson = null;
+                    unsub = a.m.onSnapshot(fsDocRef(a, segs), { includeMetadataChanges: true }, s => {
+                        if (stopped) return;
+                        const data = s.exists() ? fsFrom(s.data()) : undefined;
+                        const js = JSON.stringify(data === undefined ? null : data);
+                        if (s.metadata.hasPendingWrites) { lastJson = js; return; } // كتابة هذا الجهاز نفسه: لا تُعاد عليه
+                        if (js === lastJson) return;
+                        lastJson = js;
+                        next(makeDocSnap(ref, s.exists(), data));
+                    }, fail);
+                } else {
+                    let first = true; const seen = new Map();
+                    unsub = a.m.onSnapshot(fsCollRef(a, segs), { includeMetadataChanges: true }, qs => {
+                        if (stopped) return;
+                        const docs = []; const changes = [];
+                        qs.docs.forEach(d => {
+                            const data = fsFrom(d.data()); const js = JSON.stringify(data);
+                            const entry = docFromEntry(ref, d.id, { data });
+                            docs.push(entry);
+                            const prev = seen.get(d.id);
+                            seen.set(d.id, js);
+                            if (d.metadata.hasPendingWrites && !first) return;
+                            if (first) changes.push({ type: 'added', doc: entry });
+                            else if (prev === undefined) changes.push({ type: 'added', doc: entry });
+                            else if (prev !== js) changes.push({ type: 'modified', doc: entry });
+                        });
+                        const ids = new Set(qs.docs.map(d => d.id));
+                        [...seen.keys()].forEach(id => { if (!ids.has(id)) { seen.delete(id); if (!first) changes.push({ type: 'removed', doc: docFromEntry(ref, id, { data: {} }) }); } });
+                        if (!first && !changes.length) return;
+                        first = false;
+                        next(makeQuerySnap(docs, changes));
+                    }, fail);
+                }
+            });
+            return () => { stopped = true; try { unsub && unsub(); } catch (_) {} };
+        }
+
         function buildCloudDB() {
             return {
                 db,
                 provider: 'apps-script',
                 doc: (database, ...path) => fbDoc(database, ...scopedDocPath(path)),
                 collection: (database, ...path) => fbCollection(database, ...scopedCollectionPath(path)),
-                getDoc, setDoc, deleteDoc, serverTimestamp, onSnapshot, getDocs, arrayUnion
+                getDoc: fsGetDocW, setDoc: fsSetDocW, deleteDoc: fsDeleteDocW, serverTimestamp, onSnapshot: fsOnSnapshotW, getDocs: fsGetDocsW, arrayUnion
             };
         }
         function readSchoolCodeFromUrl() {
