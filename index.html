@@ -3167,9 +3167,13 @@
                                                                     <div x-show="row.assignments.length > 1" class="text-[10px] font-bold text-slate-500" x-text="'بدل: ' + as.teacherName"></div>
                                                                     <select :value="as.teacherId" @change="updateAssignmentTeacher(as.id, $event.target.value); $event.target.blur()" class="w-full px-2 py-1.5 rounded-md border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-[11px] focus:outline-none focus:ring-1 focus:ring-primary-500">
                                                                         <option value="">اختر المعلم المتاح</option>
-                                                                        <template x-for="teacher in getAvailableReplacementTeachersForAssignment(as.id)" :key="'edit-observer-' + as.id + '-' + teacher.id">
-                                                                            <option :value="teacher.id" x-text="teacher.name + (teacher.speciality ? ' - ' + teacher.speciality : '')"></option>
-                                                                        </template>
+                                                                        <template x-for="o in getReplacementOptions(as.id).current" :key="'edit-observer-c-' + as.id + '-' + o.id"><option :value="o.id" :selected="true" x-text="o.label"></option></template>
+                                                                        <optgroup label="✅ المتاحون للتبديل">
+                                                                            <template x-for="o in getReplacementOptions(as.id).available" :key="'edit-observer-a-' + as.id + '-' + o.id"><option :value="o.id" x-text="o.label"></option></template>
+                                                                        </optgroup>
+                                                                        <optgroup label="⛔ المستثنون من المراقبة">
+                                                                            <template x-for="o in getReplacementOptions(as.id).excluded" :key="'edit-observer-x-' + as.id + '-' + o.id"><option :value="o.id" x-text="o.label"></option></template>
+                                                                        </optgroup>
                                                                     </select>
                                                                     <select @change="swapAssignmentTeachers(as.id, $event.target.value); $event.target.value = ''" class="w-full px-2 py-1.5 rounded-md border border-amber-200 dark:border-amber-800 bg-amber-50 dark:bg-amber-950/30 text-[11px] focus:outline-none focus:ring-1 focus:ring-amber-500">
                                                                         <option value="">تبديل مع قاعة أخرى</option>
@@ -3214,9 +3218,13 @@
                                                 </div>
                                                 <select :value="item.teacherId" @change="updateAssignmentTeacher(item.id, $event.target.value)" class="no-print w-full sm:w-56 px-2 py-1.5 rounded-md border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-[11px] focus:outline-none focus:ring-1 focus:ring-primary-500">
                                                     <option value="">اختر المعلم المتاح</option>
-                                                    <template x-for="teacher in getAvailableReplacementTeachersForAssignment(item.id)" :key="'edit-floor-' + item.id + '-' + teacher.id">
-                                                        <option :value="teacher.id" x-text="teacher.name + (teacher.speciality ? ' - ' + teacher.speciality : '')"></option>
-                                                    </template>
+                                                    <template x-for="o in getReplacementOptions(item.id).current" :key="'edit-floor-c-' + item.id + '-' + o.id"><option :value="o.id" :selected="true" x-text="o.label"></option></template>
+                                                    <optgroup label="✅ المتاحون للتبديل">
+                                                        <template x-for="o in getReplacementOptions(item.id).available" :key="'edit-floor-a-' + item.id + '-' + o.id"><option :value="o.id" x-text="o.label"></option></template>
+                                                    </optgroup>
+                                                    <optgroup label="⛔ المستثنون من المراقبة">
+                                                        <template x-for="o in getReplacementOptions(item.id).excluded" :key="'edit-floor-x-' + item.id + '-' + o.id"><option :value="o.id" x-text="o.label"></option></template>
+                                                    </optgroup>
                                                 </select>
                                             </div>
                                         </template>
@@ -3234,9 +3242,13 @@
                                                 </div>
                                                 <select :value="item.teacherId" @change="updateAssignmentTeacher(item.id, $event.target.value)" class="no-print w-full sm:w-56 px-2 py-1.5 rounded-md border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-[11px] focus:outline-none focus:ring-1 focus:ring-primary-500">
                                                     <option value="">اختر المعلم المتاح</option>
-                                                    <template x-for="teacher in getAvailableReplacementTeachersForAssignment(item.id)" :key="'edit-backup-' + item.id + '-' + teacher.id">
-                                                        <option :value="teacher.id" x-text="teacher.name + (teacher.speciality ? ' - ' + teacher.speciality : '')"></option>
-                                                    </template>
+                                                    <template x-for="o in getReplacementOptions(item.id).current" :key="'edit-backup-c-' + item.id + '-' + o.id"><option :value="o.id" :selected="true" x-text="o.label"></option></template>
+                                                    <optgroup label="✅ المتاحون للتبديل">
+                                                        <template x-for="o in getReplacementOptions(item.id).available" :key="'edit-backup-a-' + item.id + '-' + o.id"><option :value="o.id" x-text="o.label"></option></template>
+                                                    </optgroup>
+                                                    <optgroup label="⛔ المستثنون من المراقبة">
+                                                        <template x-for="o in getReplacementOptions(item.id).excluded" :key="'edit-backup-x-' + item.id + '-' + o.id"><option :value="o.id" x-text="o.label"></option></template>
+                                                    </optgroup>
                                                 </select>
                                             </div>
                                         </template>
@@ -3247,78 +3259,6 @@
                             </div>
                             </template>
 
-                            <!-- كشف تبديل المعلمين في اللجان -->
-                            <div class="mb-6 overflow-hidden rounded-xl border border-sky-200 dark:border-sky-800" x-data="{ open: true }">
-                                <div class="px-4 py-3 bg-sky-50 dark:bg-sky-950/30 border-b border-sky-200 dark:border-sky-800 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
-                                    <h4 class="font-extrabold text-sm text-slate-900 dark:text-white flex items-center gap-2">
-                                        <i class="fa-solid fa-right-left text-sky-600"></i> كشف تبديل المعلمين في اللجان
-                                        <span class="text-[11px] font-bold text-slate-500" x-text="'— ' + formatDateArabic(getSelectedDailyDate())"></span>
-                                    </h4>
-                                    <div class="flex items-center gap-2 no-print">
-                                        <button @click="open = !open" class="text-[11px] font-bold px-3 py-1.5 rounded-lg bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700" x-text="open ? 'إخفاء' : 'إظهار'"></button>
-                                        <button @click="printDailySwapSheet(getSelectedDailyDate())" class="text-[11px] font-bold px-3 py-1.5 rounded-lg bg-sky-600 hover:bg-sky-700 text-white inline-flex items-center gap-1.5"><i class="fa-solid fa-print"></i> طباعة الكشف</button>
-                                    </div>
-                                </div>
-                                <div x-show="open" class="p-4 space-y-4">
-                                    <div>
-                                        <div class="font-extrabold text-xs text-sky-700 dark:text-sky-300 mb-2"><i class="fa-solid fa-user-pen ml-1"></i> المراقبون البدلاء (<span x-text="getDailySwapSheet(getSelectedDailyDate()).replacements.length"></span>) <span class="font-normal text-slate-500">— يظهر هنا تلقائيًا أي مراقب تم تغييره من كشف المراقبة اليومية أعلاه</span></div>
-                                        <div class="overflow-x-auto">
-                                            <table class="w-full text-right text-xs border-collapse">
-                                                <thead class="bg-slate-100 dark:bg-slate-900 text-slate-700 dark:text-slate-300"><tr>
-                                                    <th class="px-2 py-1.5 border border-slate-200 dark:border-slate-700 text-center w-10">م</th>
-                                                    <th class="px-2 py-1.5 border border-slate-200 dark:border-slate-700">الفترة</th>
-                                                    <th class="px-2 py-1.5 border border-slate-200 dark:border-slate-700">اللجنة / الصف</th>
-                                                    <th class="px-2 py-1.5 border border-slate-200 dark:border-slate-700">المادة</th>
-                                                    <th class="px-2 py-1.5 border border-slate-200 dark:border-slate-700">التكليف</th>
-                                                    <th class="px-2 py-1.5 border border-slate-200 dark:border-slate-700">المراقب الأصلي</th>
-                                                    <th class="px-2 py-1.5 border border-slate-200 dark:border-slate-700">المراقب البديل</th>
-                                                </tr></thead>
-                                                <tbody>
-                                                    <template x-for="(r, i) in getDailySwapSheet(getSelectedDailyDate()).replacements" :key="'sw-' + r.id">
-                                                        <tr class="bg-white dark:bg-slate-800">
-                                                            <td class="px-2 py-1.5 border border-slate-200 dark:border-slate-700 text-center font-bold" x-text="i + 1"></td>
-                                                            <td class="px-2 py-1.5 border border-slate-200 dark:border-slate-700" x-text="r.period"></td>
-                                                            <td class="px-2 py-1.5 border border-slate-200 dark:border-slate-700" x-text="r.committee + (r.className ? ' — ' + r.className : '')"></td>
-                                                            <td class="px-2 py-1.5 border border-slate-200 dark:border-slate-700" x-text="r.subject"></td>
-                                                            <td class="px-2 py-1.5 border border-slate-200 dark:border-slate-700" x-text="r.role + (r.kind === 'تبديل بين قاعتين' ? ' (تبديل)' : '')"></td>
-                                                            <td class="px-2 py-1.5 border border-slate-200 dark:border-slate-700 text-slate-500 line-through" x-text="r.original"></td>
-                                                            <td class="px-2 py-1.5 border border-slate-200 dark:border-slate-700 font-extrabold text-emerald-700 dark:text-emerald-300" x-text="r.substitute"></td>
-                                                        </tr>
-                                                    </template>
-                                                    <tr x-show="!getDailySwapSheet(getSelectedDailyDate()).replacements.length"><td colspan="7" class="text-center py-3 text-slate-400 border border-slate-200 dark:border-slate-700">لا يوجد تبديل في هذا اليوم حتى الآن.</td></tr>
-                                                </tbody>
-                                            </table>
-                                        </div>
-                                    </div>
-                                    <div class="grid grid-cols-1 lg:grid-cols-2 gap-4">
-                                        <div class="rounded-lg border border-emerald-200 dark:border-emerald-800 p-3 bg-emerald-50/30 dark:bg-emerald-950/10">
-                                            <div class="font-extrabold text-xs text-emerald-700 dark:text-emerald-300 mb-2"><i class="fa-solid fa-user-check ml-1"></i> المتاحون للتبديل — غير مكلّفين اليوم (<span x-text="getDailySwapSheet(getSelectedDailyDate()).available.length"></span>)</div>
-                                            <div class="space-y-1 max-h-72 overflow-y-auto">
-                                                <template x-for="(r, i) in getDailySwapSheet(getSelectedDailyDate()).available" :key="'av-' + r.id">
-                                                    <div class="flex items-center justify-between gap-2 text-xs bg-white dark:bg-slate-900 rounded px-2 py-1.5 border border-slate-100 dark:border-slate-800">
-                                                        <span class="font-bold" x-text="(i + 1) + '. ' + r.name"></span>
-                                                        <span class="text-[10px] text-slate-500 whitespace-nowrap" x-text="(r.speciality || '') + ' • ' + r.days + ' أيام مراقبة'"></span>
-                                                    </div>
-                                                </template>
-                                                <div x-show="!getDailySwapSheet(getSelectedDailyDate()).available.length" class="text-xs text-slate-400">لا يوجد معلمون متاحون في هذا اليوم.</div>
-                                            </div>
-                                        </div>
-                                        <div class="rounded-lg border border-rose-200 dark:border-rose-800 p-3 bg-rose-50/30 dark:bg-rose-950/10">
-                                            <div class="font-extrabold text-xs text-rose-700 dark:text-rose-300 mb-2"><i class="fa-solid fa-user-slash ml-1"></i> المستثنون من المراقبة اليوم (<span x-text="getDailySwapSheet(getSelectedDailyDate()).excluded.length"></span>)</div>
-                                            <div class="space-y-1 max-h-72 overflow-y-auto">
-                                                <template x-for="(r, i) in getDailySwapSheet(getSelectedDailyDate()).excluded" :key="'ex-' + r.id">
-                                                    <div class="text-xs bg-white dark:bg-slate-900 rounded px-2 py-1.5 border border-slate-100 dark:border-slate-800">
-                                                        <div class="flex items-center justify-between gap-2"><span class="font-bold" x-text="(i + 1) + '. ' + r.name"></span><span class="text-[10px] text-slate-500" x-text="r.speciality"></span></div>
-                                                        <div class="text-[10px] text-rose-600 dark:text-rose-300 mt-0.5" x-text="r.reasons.map(x => x.text).join(' • ')"></div>
-                                                    </div>
-                                                </template>
-                                                <div x-show="!getDailySwapSheet(getSelectedDailyDate()).excluded.length" class="text-xs text-slate-400">لا يوجد مستثنون في هذا اليوم.</div>
-                                            </div>
-                                        </div>
-                                    </div>
-                                    <div class="text-[11px] text-slate-500">لا يظهر أعضاء لجنة الكنترول في هذا الكشف. لتغيير مراقب استخدم قائمة «تعديل المراقب» في كشف المراقبة اليومية، وسيظهر البديل هنا تلقائيًا.</div>
-                                </div>
-                            </div>
                         </div>
                     </template>
                     <template x-if="!getSelectedDailyExams().length">
@@ -6680,6 +6620,41 @@
                         if (ex && ex.date && this.isTeacherRestrictedOnDate && this.isTeacherRestrictedOnDate(t, ex.date)) return false;
                         return !this.isTeacherBusyInSameSlot(t.id, assignmentId);
                     });
+                },
+                // خيارات تغيير المراقب: المتاحون أولًا (الأقل تكليفًا في اليوم ثم الأقل أيامًا)، ثم المستثنون مع سبب الاستثناء
+                getReplacementOptions(assignmentId) {
+                    const out = { current: [], available: [], excluded: [] };
+                    const current = this.getAssignmentById(assignmentId);
+                    if (!current) return out;
+                    const ex = this.getExamForAssignment(current);
+                    const date = ex ? ex.date : '';
+                    const curId = String(current.teacherId || '');
+                    const label = (t) => t.name + (t.speciality ? ' - ' + t.speciality : '');
+                    const dayExamIds = new Set((this.exams || []).filter(e => e.date === date).map(e => String(e.id)));
+                    const busyDay = new Set((this.assignments || []).filter(a => dayExamIds.has(String(a.examId))).map(a => String(a.teacherId)));
+                    const curT = (this.teachers || []).find(t => String(t.id) === curId);
+                    if (curT) out.current.push({ id: curT.id, label: label(curT) });
+                    (this.getAssignableTeachers() || []).forEach(t => {
+                        if (!t || !t.id || t.inControl || String(t.id) === curId) return;
+                        if (this.isTeacherBusyInSameSlot(t.id, assignmentId)) return;
+                        const reasons = [];
+                        if (date) {
+                            if ((this.subjectRestrictions || []).some(r => r.date === date && this.isSpecialityRestricted(t.speciality, r.speciality))) reasons.push('مستثنى للتصحيح');
+                            (this.teacherRestrictions || []).filter(r => r.date === date && String(r.teacherId) === String(t.id)).forEach(r => {
+                                const txt = String(r.reason || '').trim();
+                                reasons.push(/متابع/.test(txt) ? 'مستثنى للمتابعة' : (txt ? 'مستثنى — ' + txt : 'مستثنى'));
+                            });
+                        }
+                        if (reasons.length) out.excluded.push({ id: t.id, label: label(t) + '  ⟵ ' + [...new Set(reasons)].join('، '), name: t.name });
+                        else {
+                            const days = (this.teacherStat(t.id).dates || new Set()).size;
+                            const busy = busyDay.has(String(t.id));
+                            out.available.push({ id: t.id, label: label(t) + (busy ? '  (مكلّف بفترة أخرى اليوم)' : ''), busy, days, name: t.name });
+                        }
+                    });
+                    out.available.sort((x, y) => (x.busy - y.busy) || (x.days - y.days) || String(x.name).localeCompare(String(y.name), 'ar'));
+                    out.excluded.sort((x, y) => String(x.name).localeCompare(String(y.name), 'ar'));
+                    return out;
                 },
                 getSwapTargetsForAssignment(assignmentId) {
                     const current = this.getAssignmentById(assignmentId);
