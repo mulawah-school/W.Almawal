@@ -4101,6 +4101,11 @@
                 officialSchedulePlan: [{"date": "2026-12-20", "period": "08:00 ص", "subject": "الرياضيات", "duration": 1.5, "grades": ["5", "6", "7", "8", "9"]}, {"date": "2026-12-20", "period": "08:00 ص", "subject": "الرياضيات", "duration": 2.5, "grades": ["10"]}, {"date": "2026-12-20", "period": "08:00 ص", "subject": "الرياضيات", "duration": 2.5, "grades": ["11"]}, {"date": "2026-12-21", "period": "08:00 ص", "subject": "الدراسات الاجتماعية", "duration": 1.5, "grades": ["5", "6", "7", "8", "9"]}, {"date": "2026-12-21", "period": "08:00 ص", "subject": "الدراسات الاجتماعية", "duration": 2, "grades": ["10"]}, {"date": "2026-12-21", "period": "08:00 ص", "subject": "اللغة الانجليزية", "duration": 2.5, "grades": ["11"]}, {"date": "2026-12-21", "period": "11:00 ص", "subject": "الرياضة المدرسية", "duration": 2, "grades": ["11"]}, {"date": "2026-12-21", "period": "11:00 ص", "subject": "الفنون التشكيلية", "duration": 2, "grades": ["11"]}, {"date": "2026-12-21", "period": "11:00 ص", "subject": "المهارات الموسيقية", "duration": 2, "grades": ["11"]}, {"date": "2026-12-22", "period": "08:00 ص", "subject": "التربية الأسلامية", "duration": 2, "grades": ["5", "6", "7", "8"]}, {"date": "2026-12-22", "period": "08:00 ص", "subject": "اللغة الانجليزية", "duration": 2, "grades": ["9"]}, {"date": "2026-12-22", "period": "08:00 ص", "subject": "اللغة الانجليزية", "duration": 2.5, "grades": ["10"]}, {"date": "2026-12-22", "period": "08:00 ص", "subject": "الكيمياء", "duration": 2.5, "grades": ["11"]}, {"date": "2026-12-22", "period": "11:00 ص", "subject": "الجغرافيا الاقتصادية", "duration": 2, "grades": ["11"]}, {"date": "2026-12-23", "period": "08:00 ص", "subject": "اللغة الانجليزية", "duration": 1.5, "grades": ["5", "6"]}, {"date": "2026-12-23", "period": "08:00 ص", "subject": "اللغة الانجليزية", "duration": 2, "grades": ["7", "8"]}, {"date": "2026-12-23", "period": "08:00 ص", "subject": "الكيمياء", "duration": 1.5, "grades": ["9"]}, {"date": "2026-12-23", "period": "08:00 ص", "subject": "الكيمياء", "duration": 2, "grades": ["10"]}, {"date": "2026-12-23", "period": "08:00 ص", "subject": "التربية الأسلامية", "duration": 2, "grades": ["11"]}, {"date": "2026-12-24", "period": "08:00 ص", "subject": "اللغة العربية", "duration": 2, "grades": ["5", "6", "7", "8", "9"]}, {"date": "2026-12-24", "period": "08:00 ص", "subject": "اللغة العربية", "duration": 3, "grades": ["10"]}, {"date": "2026-12-24", "period": "08:00 ص", "subject": "اللغة العربية", "duration": 3, "grades": ["11"]}, {"date": "2026-12-27", "period": "08:00 ص", "subject": "العلوم", "duration": 1.5, "grades": ["5", "6", "7", "8"]}, {"date": "2026-12-27", "period": "08:00 ص", "subject": "الفيزياء", "duration": 1.5, "grades": ["9"]}, {"date": "2026-12-27", "period": "08:00 ص", "subject": "الفيزياء", "duration": 2, "grades": ["10"]}, {"date": "2026-12-27", "period": "08:00 ص", "subject": "الفيزياء", "duration": 2.5, "grades": ["11"]}, {"date": "2026-12-27", "period": "11:00 ص", "subject": "التاريخ", "duration": 2, "grades": ["11"]}, {"date": "2026-12-28", "period": "08:00 ص", "subject": "التربية الأسلامية", "duration": 2, "grades": ["9", "10"]}, {"date": "2026-12-28", "period": "08:00 ص", "subject": "الدراسات الاجتماعية (هذا وطني)", "duration": 2, "grades": ["11"]}, {"date": "2026-12-29", "period": "08:00 ص", "subject": "الاحياء", "duration": 1.5, "grades": ["9"]}, {"date": "2026-12-29", "period": "08:00 ص", "subject": "الاحياء", "duration": 2, "grades": ["10"]}, {"date": "2026-12-29", "period": "08:00 ص", "subject": "العلوم البيئية", "duration": 2.5, "grades": ["11"]}, {"date": "2026-12-30", "period": "08:00 ص", "subject": "الاحياء", "duration": 2.5, "grades": ["11"]}],
                 previousOfficialScheduleDates: ["2026-06-01", "2026-06-02", "2026-06-03", "2026-06-04", "2026-06-07", "2026-06-08", "2026-06-09", "2026-06-10", "2026-06-11"],
                 // الصفوف من الخامس إلى العاشر: كل شعب الصف تدخل امتحانات صفها (مثل شعبة أضيفت بعد إعداد الجدول)
+                gradesOfClassIds(ids) {
+                    const set = new Set();
+                    (ids || []).forEach(id => { const c = (this.schoolClasses || []).find(x => String(x.id) === String(id)); const g = c ? this.getGradeKeyFromClassName(c.className) : ''; if (g) set.add(String(g)); });
+                    return [...set];
+                },
                 ensureGradeClassesInExams(newClassId = null) {
                     let added = 0;
                     const fullGrades = ['5', '6', '7', '8', '9', '10'];
@@ -4111,6 +4116,12 @@
                     (this.exams || []).forEach(exam => {
                         const sel = Array.isArray(exam.selectedClasses) ? exam.selectedClasses : [];
                         const present = new Set(sel.map(String));
+                        // اختبار عدّلت المدرسة صفوفه بنفسها: لا نعيد إضافة صفوف حذفتها؛ فقط الصف الجديد يدخل امتحانات صفه
+                        if (exam.manualClasses) {
+                            if (newCls && Array.isArray(exam.grades) && exam.grades.map(String).includes(String(newGrade)) && !present.has(String(newCls.id))) { sel.push(newCls.id); added++; }
+                            exam.selectedClasses = sel;
+                            return;
+                        }
                         const gradesInExam = new Set(sel.map(id => { const c = (this.schoolClasses || []).find(x => String(x.id) === String(id)); return c ? this.getGradeKeyFromClassName(c.className) : ''; }).filter(g => fullGrades.includes(g)));
                         // امتحانات الجدول الرسمي تعرف صفوفها: الصف الجديد يدخل امتحانات صفه تلقائيًا
                         if (Array.isArray(exam.grades)) exam.grades.forEach(g => { if (fullGrades.includes(String(g))) gradesInExam.add(String(g)); });
@@ -4126,6 +4137,7 @@
                     let nextId = Math.max(100, ...exams.map(e => Number(e.id) || 0)) + 1;
                     const added = [];
                     exams.forEach(exam => {
+                        if (exam.manualClasses) return;
                         const ids = (exam.selectedClasses || []).map(String);
                         const g11 = ids.filter(id => { const c = (this.schoolClasses || []).find(x => String(x.id) === id); return c && this.getGradeKeyFromClassName(c.className) === '11'; });
                         if (!g11.length || g11.length === ids.length) return;
@@ -5644,7 +5656,9 @@
                                 subject: this.examForm.subject,
                                 duration: parseFloat(this.examForm.duration),
                                 observersNeeded: parseInt(this.examForm.observersNeeded),
-                                selectedClasses: [...this.examForm.selectedClasses]
+                                selectedClasses: [...this.examForm.selectedClasses],
+                                grades: this.gradesOfClassIds(this.examForm.selectedClasses),
+                                manualClasses: true
                             };
                             this.exams = this.exams.map(e => e.id == this.examForm.id ? updatedExam : e);
                             this.selectedDailyExamId = this.examForm.id;
@@ -5663,7 +5677,9 @@
                             subject: this.examForm.subject,
                             duration: parseFloat(this.examForm.duration),
                             observersNeeded: parseInt(this.examForm.observersNeeded),
-                            selectedClasses: [...this.examForm.selectedClasses]
+                            selectedClasses: [...this.examForm.selectedClasses],
+                            grades: this.gradesOfClassIds(this.examForm.selectedClasses),
+                            manualClasses: true
                         };
                         this.exams = [...this.exams, newExam];
                         this.refreshStatsExamSchedule();
