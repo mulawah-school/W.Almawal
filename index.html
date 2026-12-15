@@ -2461,7 +2461,7 @@
                                         <template x-for="slotIndex in [0,1,2,3,4,5]" :key="slotIndex">
                                             <div class="rounded-lg border border-amber-100 dark:border-amber-900 bg-amber-50/40 dark:bg-amber-950/10 p-2 space-y-1.5">
                                                 <div class="text-[10px] font-extrabold text-amber-700 dark:text-amber-300" x-text="'الخيار ' + (slotIndex + 1)"></div>
-                                                <select x-model="grade11OptionalRows[String(cls.id)][slotIndex].subject" @change="saveGrade11OptionalData(false)" class="w-full px-2 py-1.5 rounded-md border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-[11px] focus:outline-none focus:ring-2 focus:ring-amber-500">
+                                                <select :value="(grade11OptionalRows[String(cls.id)] || [])[slotIndex] ? grade11OptionalRows[String(cls.id)][slotIndex].subject : ''" x-effect="$nextTick(() => { const r = (grade11OptionalRows[String(cls.id)] || [])[slotIndex]; if (r && $el.value !== String(r.subject || '')) $el.value = String(r.subject || ''); })" @change="setOptionalSlotQuiet('11', cls.id, slotIndex, 'subject', $event.target.value)" class="w-full px-2 py-1.5 rounded-md border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-[11px] focus:outline-none focus:ring-2 focus:ring-amber-500">
                                                     <option value="">اختر المادة...</option>
                                                     <template x-for="subject in grade11OptionalSubjects" :key="subject">
                                                         <option :value="subject" x-text="subject"></option>
@@ -2469,7 +2469,7 @@
                                                 </select>
                                                 <div>
                                                     <label class="block text-[10px] font-bold text-slate-500 mb-1">عدد الطلاب</label>
-                                                    <input type="number" min="0" x-model.number="grade11OptionalRows[String(cls.id)][slotIndex].regularCount" @input="grade11OptionalRows[String(cls.id)][slotIndex].adultCount = 0; saveGrade11OptionalData(false)" class="w-full px-2 py-1.5 rounded-md border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-[11px] focus:outline-none focus:ring-2 focus:ring-amber-500">
+                                                    <input type="number" min="0" :value="(grade11OptionalRows[String(cls.id)] || [])[slotIndex] ? grade11OptionalRows[String(cls.id)][slotIndex].regularCount : 0" @input="setOptionalSlotQuiet('11', cls.id, slotIndex, 'regularCount', $event.target.value)" class="w-full px-2 py-1.5 rounded-md border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-[11px] focus:outline-none focus:ring-2 focus:ring-amber-500">
                                                 </div>
                                             </div>
                                         </template>
@@ -2530,7 +2530,7 @@
                                         <template x-for="slotIndex in [0,1,2]" :key="slotIndex">
                                             <div class="rounded-lg border border-sky-100 dark:border-sky-900 bg-sky-50/40 dark:bg-sky-950/10 p-2 space-y-1.5">
                                                 <div class="text-[10px] font-extrabold text-sky-700 dark:text-sky-300" x-text="'الخيار ' + (slotIndex + 1)"></div>
-                                                <select x-model="grade12OptionalRows[String(cls.id)][slotIndex].subject" @change="saveGrade12OptionalData(false)" class="w-full px-2 py-1.5 rounded-md border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-[11px] focus:outline-none focus:ring-2 focus:ring-sky-500">
+                                                <select :value="(grade12OptionalRows[String(cls.id)] || [])[slotIndex] ? grade12OptionalRows[String(cls.id)][slotIndex].subject : ''" x-effect="$nextTick(() => { const r = (grade12OptionalRows[String(cls.id)] || [])[slotIndex]; if (r && $el.value !== String(r.subject || '')) $el.value = String(r.subject || ''); })" @change="setOptionalSlotQuiet('12', cls.id, slotIndex, 'subject', $event.target.value)" class="w-full px-2 py-1.5 rounded-md border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-[11px] focus:outline-none focus:ring-2 focus:ring-sky-500">
                                                     <option value="">اختر المادة...</option>
                                                     <template x-for="subject in grade12OptionalSubjects" :key="subject">
                                                         <option :value="subject" x-text="subject"></option>
@@ -2538,7 +2538,7 @@
                                                 </select>
                                                 <div>
                                                     <label class="block text-[10px] font-bold text-slate-500 mb-1">عدد الطلاب</label>
-                                                    <input type="number" min="0" x-model.number="grade12OptionalRows[String(cls.id)][slotIndex].regularCount" @input="grade12OptionalRows[String(cls.id)][slotIndex].adultCount = 0; saveGrade12OptionalData(false)" class="w-full px-2 py-1.5 rounded-md border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-[11px] focus:outline-none focus:ring-2 focus:ring-sky-500">
+                                                    <input type="number" min="0" :value="(grade12OptionalRows[String(cls.id)] || [])[slotIndex] ? grade12OptionalRows[String(cls.id)][slotIndex].regularCount : 0" @input="setOptionalSlotQuiet('12', cls.id, slotIndex, 'regularCount', $event.target.value)" class="w-full px-2 py-1.5 rounded-md border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-[11px] focus:outline-none focus:ring-2 focus:ring-sky-500">
                                                 </div>
                                             </div>
                                         </template>
@@ -2873,6 +2873,12 @@
 
             <!-- Tab 5: Smart Auto-Distribution -->
             <section x-show="currentTab === 'smart-dist'" x-transition x-cloak>
+
+                    <!-- تنبيه: البيانات تغيّرت بعد آخر توزيع -->
+                    <div x-show="smartSettings && smartSettings.distributionStale && assignments.length" x-cloak class="no-print mb-4 p-3 rounded-xl border border-amber-300 bg-amber-50 dark:bg-amber-950/30 dark:border-amber-700 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
+                        <div class="text-xs font-bold text-amber-900 dark:text-amber-200 flex items-center gap-2"><i class="fa-solid fa-triangle-exclamation"></i> تم تعديل البيانات (معلمون، لجان، اختبارات أو استثناءات) بعد آخر توزيع. التوزيع الحالي لم يتغير — اضغط «تشغيل التوزيع الذكي» لتحديثه.</div>
+                        <button @click="currentTab = 'smart-dist'; runSmartDistribution()" class="px-4 py-2 rounded-lg bg-amber-600 hover:bg-amber-700 text-white text-xs font-extrabold whitespace-nowrap"><i class="fa-solid fa-wand-magic-sparkles ml-1"></i> تشغيل التوزيع الذكي</button>
+                    </div>
                 <div class="mb-6">
                     <h2 class="text-xl font-bold text-slate-900 dark:text-white flex items-center gap-2">
                         <span class="sm-chip" style="--c1:#10b981;--c2:#14b8a6"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9.94 15.5A2 2 0 0 0 8.5 14.06l-6.14-1.58a.5.5 0 0 1 0-.96L8.5 9.94A2 2 0 0 0 9.94 8.5l1.58-6.14a.5.5 0 0 1 .96 0l1.58 6.14a2 2 0 0 0 1.44 1.44l6.14 1.58a.5.5 0 0 1 0 .96L15.5 14.06a2 2 0 0 0-1.44 1.44l-1.58 6.14a.5.5 0 0 1-.96 0z"/><path d="M20 3v4"/><path d="M22 5h-4"/></svg></span>
@@ -3020,6 +3026,12 @@
 
             <!-- Tab 6: Daily View & SMS/WhatsApp Gateway -->
             <section x-show="currentTab === 'daily-view'" x-transition x-cloak>
+
+                    <!-- تنبيه: البيانات تغيّرت بعد آخر توزيع -->
+                    <div x-show="smartSettings && smartSettings.distributionStale && assignments.length" x-cloak class="no-print mb-4 p-3 rounded-xl border border-amber-300 bg-amber-50 dark:bg-amber-950/30 dark:border-amber-700 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
+                        <div class="text-xs font-bold text-amber-900 dark:text-amber-200 flex items-center gap-2"><i class="fa-solid fa-triangle-exclamation"></i> تم تعديل البيانات (معلمون، لجان، اختبارات أو استثناءات) بعد آخر توزيع. التوزيع الحالي لم يتغير — اضغط «تشغيل التوزيع الذكي» لتحديثه.</div>
+                        <button @click="currentTab = 'smart-dist'; runSmartDistribution()" class="px-4 py-2 rounded-lg bg-amber-600 hover:bg-amber-700 text-white text-xs font-extrabold whitespace-nowrap"><i class="fa-solid fa-wand-magic-sparkles ml-1"></i> تشغيل التوزيع الذكي</button>
+                    </div>
                 <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-6 no-print">
                     <div>
                         <h2 class="text-xl font-bold text-slate-900 dark:text-white flex items-center gap-2">
@@ -4986,7 +4998,50 @@
                         cls.subjectCounts = {};
                     });
                 },
+                // تعديل خانة مادة اختيارية بدون إعادة حساب كل الشاشات مع كل نقرة:
+                // نكتب في النسخة الخام (غير التفاعلية) ثم نُحدّث الشاشة والحفظ والتوزيع مرة واحدة بعد التوقف عن الكتابة
+                setOptionalSlotQuiet(grade, classId, slotIndex, field, value) {
+                    const key = grade === '12' ? 'grade12OptionalRows' : 'grade11OptionalRows';
+                    if (grade === '12') this.ensureGrade12OptionalRow(classId); else this.ensureGrade11OptionalRow(classId);
+                    const raw = Alpine.raw(this[key]);
+                    const rows = raw[String(classId)];
+                    if (!rows) return;
+                    const slot = rows[slotIndex] || (rows[slotIndex] = { subject: '', regularCount: 0, adultCount: 0 });
+                    if (field === 'subject') slot.subject = String(value || '').trim();
+                    else { slot.regularCount = Math.max(0, Number(value || 0)); slot.adultCount = 0; }
+                    clearTimeout(this._optFlushTimer);
+                    this._optFlushTimer = setTimeout(() => {
+                        const r11 = Alpine.raw(this.grade11OptionalRows), r12 = Alpine.raw(this.grade12OptionalRows);
+                        this.grade11OptionalRows = JSON.parse(JSON.stringify(r11 || {}));
+                        this.grade12OptionalRows = JSON.parse(JSON.stringify(r12 || {}));
+                        this.saveGrade11OptionalData(false);
+                    }, 900);
+                },
+                markDistributionStale() {
+                    if (!this.smartSettings) this.smartSettings = {};
+                    if (this.smartSettings.distributionStale) return;
+                    this.smartSettings.distributionStale = true;
+                    clearTimeout(this._staleSaveTimer);
+                    this._staleSaveTimer = setTimeout(() => { try { this.saveAppData(); } catch (e) {} }, 400);
+                },
                 async saveGrade11OptionalData(showMessage = true) {
+                    // أثناء الاختيار/الكتابة: لا نحفظ ولا نعيد التوزيع مع كل نقرة؛ ننتظر لحظة هدوء ثم نحفظ مرة واحدة
+                    if (!showMessage) {
+                        clearTimeout(this._g11SaveTimer);
+                        clearTimeout(this._g11DistTimer);
+                        this._g11SaveTimer = setTimeout(() => {
+                            try {
+                                this.ensureAllGrade11OptionalRows();
+                                this.saveAppData();
+                                try { if (typeof this.syncControlBridgeData === 'function') this.syncControlBridgeData(); } catch (e) {}
+                            } catch (e) {}
+                        }, 700);
+                        this._g11DistTimer = setTimeout(() => {
+                            try { if (this.exams && this.exams.length > 0) this.runSmartDistribution(true); } catch (e) {}
+                        }, 2500);
+                        return true;
+                    }
+                    clearTimeout(this._g11SaveTimer); clearTimeout(this._g11DistTimer);
                     this.ensureParentCloudBridge();
                     this.ensureAllGrade11OptionalRows();
                     this.saveAppData();
@@ -5961,6 +6016,12 @@
                 },
 
                 runSmartDistribution(silent = false) {
+                    // التوزيع الذكي يدوي فقط: أي تعديل في البيانات يضع تنبيهًا بأن التوزيع يحتاج تحديثًا بدل إعادة التوزيع تلقائيًا
+                    if (silent) {
+                        if ((this.exams || []).length && (this.assignments || []).length) this.markDistributionStale();
+                        return;
+                    }
+                    if (this.smartSettings && this.smartSettings.distributionStale) { this.smartSettings.distributionStale = false; }
                     if (this.exams.length === 0) {
                         this.assignments = [];
                         this.distributionSuccess = false;
