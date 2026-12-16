@@ -3199,7 +3199,7 @@
                                                         <div class="space-y-2">
                                                             <template x-for="as in row.assignments" :key="'ed-' + as.id">
                                                                 <div class="space-y-1" :class="row.assignments.length > 1 ? 'pb-2 border-b border-dashed border-slate-200 dark:border-slate-700 last:border-0 last:pb-0' : ''">
-                                                                    <div x-show="row.assignments.length > 1" class="text-[10px] font-bold text-slate-500" x-text="'بدل: ' + as.teacherName"></div>
+                                                                    <div x-show="row.assignments.length > 1" class="flex items-center justify-between gap-1 text-[10px] font-bold text-slate-500"><span x-text="'بدل: ' + as.teacherName"></span><button x-show="as.manual" type="button" @click="removeObserverAssignment(as.id)" class="text-red-500 hover:text-red-700 px-1" title="حذف هذا المراقب"><i class="fa-solid fa-xmark"></i></button></div>
                                                                     <select :value="as.teacherId" @change="updateAssignmentTeacher(as.id, $event.target.value); $event.target.blur()" class="w-full px-2 py-1.5 rounded-md border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-[11px] focus:outline-none focus:ring-1 focus:ring-primary-500">
                                                                         <option value="">اختر المعلم المتاح</option>
                                                                         <template x-for="o in getReplacementOptions(as.id).current" :key="'edit-observer-c-' + as.id + '-' + o.id"><option :value="o.id" :selected="true" x-text="o.label"></option></template>
@@ -3217,6 +3217,17 @@
                                                                         </template>
                                                                     </select>
                                                                 </div>
+                                                            </template>
+                                                            <template x-if="row.assignments.length < row.observersNeeded">
+                                                                <select @change="if ($event.target.value) { addManualObserverToRow(row, $event.target.value); $event.target.value = ''; }" class="w-full px-2 py-1.5 rounded-md border border-dashed border-primary-400 bg-primary-50/40 dark:bg-slate-900 text-[11px] font-bold text-primary-700 dark:text-primary-300 focus:outline-none focus:ring-1 focus:ring-primary-500">
+                                                                    <option value="" x-text="'＋ إضافة ' + (row.assignments.length === 1 ? 'المراقب الثاني' : 'مراقب') + ' (' + row.assignments.length + ' من ' + row.observersNeeded + ')'"></option>
+                                                                    <optgroup label="✅ المتاحون">
+                                                                        <template x-for="o in getManualRoleOptions(row.date, row.rawPeriod).available" :key="'add-obs-a-' + row.id + '-' + o.id"><option :value="o.id" x-text="o.label"></option></template>
+                                                                    </optgroup>
+                                                                    <optgroup label="⛔ المستثنون من المراقبة">
+                                                                        <template x-for="o in getManualRoleOptions(row.date, row.rawPeriod).excluded" :key="'add-obs-x-' + row.id + '-' + o.id"><option :value="o.id" x-text="o.label"></option></template>
+                                                                    </optgroup>
+                                                                </select>
                                                             </template>
                                                             <span x-show="!row.assignments.length" class="text-[11px] text-slate-400">—</span>
                                                         </div>
@@ -6629,6 +6640,7 @@
                                 teacherName: t ? t.name : 'غير محدد',
                                 teacherPhone: t ? t.phone : '',
                                 examId: a.examId,
+                                manual: !!a.manual,
                                 className: row.className,
                                 committeeName: row.committeeName
                             };
@@ -6646,6 +6658,11 @@
                             committeeName: committeeRow.committeeName,
                             className: committeeRow.className,
                             subjectText: (committeeRow.subjects || []).join('، '),
+                            classId: committeeRow.classId,
+                            examIds: committeeRow.examIds || [],
+                            date: committeeRow.date,
+                            rawPeriod: (committeeRow.periods || [])[0] || '',
+                            observersNeeded: Math.max(1, parseInt(committeeRow.observersNeeded || 1) || 1),
                             teacherName: assignments.length ? assignments.map(x => x.teacherName).join('، ') : 'لم يتم التوزيع',
                             teacherNames: assignments.map(x => x.teacherName),
                             assignments,
@@ -6736,6 +6753,24 @@
                     if (!t || !ex) return;
                     this.assignments = [...(this.assignments || []), { id: Date.now() + Math.random(), examId: ex.id, classId: null, teacherId: t.id, teacherName: t.name || '', teacherPhone: t.phone || '', role, manual: true }];
                     this.commitAssignmentChanges('تمت إضافة ' + (role === 'floor' ? 'مراقب الدور' : 'الاحتياط') + ': ' + t.name);
+                },
+                // إضافة مراقب ثانٍ (أو أكثر) يدويًا للقاعة التي تحتاج أكثر من مراقب
+                addManualObserverToRow(row, teacherId) {
+                    if (!row || !teacherId) return;
+                    const t = (this.teachers || []).find(x => String(x.id) === String(teacherId));
+                    const examId = (row.examIds || [])[0];
+                    if (!t || examId == null) return;
+                    if ((row.assignments || []).some(a => String(a.teacherId) === String(t.id))) return;
+                    this.assignments = [...(this.assignments || []), { id: Date.now() + Math.random(), examId, classId: row.classId, teacherId: t.id, teacherName: t.name || '', teacherPhone: t.phone || '', role: 'observer', manual: true }];
+                    this.commitAssignmentChanges('تمت إضافة المراقب: ' + t.name + ' — ' + (row.committeeName || ''));
+                },
+                removeObserverAssignment(assignmentId) {
+                    const a = (this.assignments || []).find(x => String(x.id) === String(assignmentId));
+                    if (!a) return;
+                    const t = (this.teachers || []).find(x => String(x.id) === String(a.teacherId));
+                    if (!confirm('حذف ' + ((t && t.name) || a.teacherName || 'المعلم') + ' من مراقبة هذه القاعة؟')) return;
+                    this.assignments = (this.assignments || []).filter(x => String(x.id) !== String(assignmentId));
+                    this.commitAssignmentChanges('تم حذف المراقب من القاعة.');
                 },
                 removeRoleAssignment(assignmentId) {
                     const a = (this.assignments || []).find(x => String(x.id) === String(assignmentId));
@@ -7945,7 +7980,7 @@ window.__gradeKeyOf = function(v) {
 </script>
 <script>
 /* تحديث تلقائي للبرنامج: كل جهاز يتأكد أنه يعمل بآخر نسخة مرفوعة، وإلا يحدّث نفسه بعد حفظ التعديلات */
-window.__APP_BUILD = "2026-12-16a";
+window.__APP_BUILD = "2026-12-16b";
 (function(){
   if (location.protocol === 'file:' || window.__OFFLINE_SNAPSHOT) return;
   var busy = function(){ var a = window.monitoringDistributionApp; return (a && (a.cloudSaveTimer || a.isLoadingCloudData)) || (Date.now() - (window.__controlLastLocalEdit || 0) < 15000); };
