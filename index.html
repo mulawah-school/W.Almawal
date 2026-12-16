@@ -1060,13 +1060,36 @@
             if (data.clientSavedAt) return 'c:' + data.clientSavedAt;
             const t = JSON.stringify(data); let h = 0; for (let i = 0; i < t.length; i++) h = (h * 31 + t.charCodeAt(i)) | 0; return 'h:' + h + ':' + t.length;
         }
+        // مطابقة مرة واحدة لكل جلسة: إذا كانت نسخة السكربت أحدث (كتبها جهاز بنسخة قديمة من البرنامج) نعتمدها وننقلها إلى Firebase
+        const fsReconciled = new Set();
+        async function fsReconcileFromScript(c, ref, fsData) {
+            const path = String(ref.path || '');
+            if (fsReconciled.has(path) || !/^monitoring\/(appData|teachers)$/.test(path)) return fsData;
+            fsReconciled.add(path);
+            try {
+                const r = await cloudOp({ op: 'get', path });
+                if (!r || !r.exists || !r.data) return fsData;
+                const sd = r.data;
+                const tS = String(sd.updatedAtLocal || ''), tF = String((fsData && fsData.updatedAtLocal) || '');
+                const sT = (sd.teachers || []).length, fT = ((fsData && fsData.teachers) || []).length;
+                const scriptNewer = tS && (!tF || tS > tF);
+                const fsLostData = fT === 0 && sT > 0 && path === 'monitoring/appData';
+                if (!fsData || scriptNewer || fsLostData) {
+                    console.warn('نسخة السكربت أحدث من Firebase — اعتمادها', path, tS, tF);
+                    await c.a.m.setDoc(fsDocRef(c.a, c.segs), fsTo(c.a, sd));
+                    return sd;
+                }
+            } catch (e) { console.warn('تعذرت مطابقة السكربت مع Firebase', e); }
+            return fsData;
+        }
         async function fsGetDocW(ref) {
             const c = await fsPrepare(ref); if (!c) return scriptGetDoc(ref);
             try {
                 const s = await c.a.m.getDoc(fsDocRef(c.a, c.segs));
-                const data = s.exists() ? fsFrom(s.data()) : undefined;
+                let data = s.exists() ? fsFrom(s.data()) : undefined;
+                data = await fsReconcileFromScript(c, ref, data);
                 if (data !== undefined) knownDocs.set(ref.path, { rev: fsRevOf(data), data, fs: true }); else knownDocs.delete(ref.path);
-                return makeDocSnap(ref, s.exists(), data);
+                return makeDocSnap(ref, data !== undefined, data);
             } catch (e) { console.warn('Firestore getDoc', e); return scriptGetDoc(ref); }
         }
         async function fsSetDocW(ref, data, options = {}) {
@@ -4430,19 +4453,19 @@
                 // إذا كانت السحابة فارغة (بلا معلمين ولا لجان) وهذا الجهاز يحمل نسخة فيها بيانات: نعرض استرجاعها
                 findLocalRescueCandidate(cloudData) {
                     try {
-                        const ct = (cloudData.teachers || []).length, cc = (cloudData.schoolClasses || []).length;
-                        if (ct > 0 || cc > 0 || !window.currentSchoolId) return null;
+                        const ct = (cloudData.teachers || []).length;
+                        if (ct > 0 || !window.currentSchoolId) return null;
                         const cands = [];
                         try { cands.push(this.getSerializableState()); } catch (e) {}
                         try { const raw = localStorage.getItem('sm_rescue_' + window.currentSchoolId); if (raw) cands.push(JSON.parse(raw)); } catch (e) {}
                         let best = null, bestScore = 0;
-                        cands.forEach(c => { const sc = c ? (c.teachers || []).length + (c.schoolClasses || []).length : 0; if (sc > bestScore) { best = c; bestScore = sc; } });
+                        cands.forEach(c => { const sc = c ? (c.teachers || []).length : 0; if (sc > bestScore) { best = c; bestScore = sc; } });
                         return best ? JSON.parse(JSON.stringify(best)) : null;
                     } catch (e) { return null; }
                 },
                 offerLocalRescue(local) {
                     const t = (local.teachers || []).length, c = (local.schoolClasses || []).length, a = (local.assignments || []).length;
-                    const ok = window.confirm(`تنبيه: بيانات المدرسة في السحابة فارغة، لكن هذا الجهاز يحتفظ بنسخة سابقة فيها:\n• ${t} معلماً\n• ${c} لجنة/صفاً\n• ${a} تكليف مراقبة\n\nهل تريد استرجاع هذه النسخة ورفعها للسحابة؟`);
+                    const ok = window.confirm(`تنبيه: بيانات المدرسة في السحابة لا يوجد فيها معلمون، لكن هذا الجهاز يحتفظ بنسخة سابقة فيها:\n• ${t} معلماً\n• ${c} لجنة/صفاً\n• ${a} تكليف مراقبة\n\nهل تريد استرجاع هذه النسخة ورفعها للسحابة؟`);
                     if (!ok) return;
                     this.applyAppState(local);
                     this.safeSaveLocalSnapshot(this.getSerializableState());
