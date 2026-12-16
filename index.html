@@ -2953,16 +2953,6 @@
                         </label>
                     </div>
 
-                    <div class="mt-4 p-4 rounded-xl bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 shadow-sm">
-                        <label class="flex items-start gap-3 cursor-pointer select-none">
-                            <input type="checkbox" x-model="smartSettings.allowExcludedInFloorBackup" @change="saveAppData(); runSmartDistribution(true)" class="mt-1 w-4 h-4 text-primary-600 border-slate-300 rounded focus:ring-primary-500">
-                            <div>
-                                <div class="text-sm font-extrabold text-slate-800 dark:text-white">السماح للمعلمين المستثنين بمراقبة الدور والاحتياط</div>
-                                <p class="text-[11px] text-slate-500 mt-1 leading-5">عند التفعيل يمكن للتوزيع الذكي إسناد مراقبة الدور أو الاحتياط للمعلمين المستثنين في ذلك اليوم (تصحيح أو متابعة أو استثناء خاص)، بينما لا يدخلون قاعات الاختبار. أعضاء الكنترول لا يدخلون التوزيع في كل الأحوال. بعد التغيير اضغط «تشغيل التوزيع الذكي».</p>
-                            </div>
-                        </label>
-                    </div>
-
                     <div class="mt-6 flex flex-col items-center justify-center border-t border-slate-200 dark:border-slate-600 pt-6">
                         <button @click="runSmartDistribution()" class="w-full sm:w-auto px-8 py-3 bg-gradient-to-r from-primary-600 to-emerald-500 hover:from-primary-700 hover:to-emerald-600 active:scale-95 text-white font-bold text-md rounded-xl shadow-lg shadow-primary-500/30 flex items-center justify-center gap-3 transition-all">
                             <i class="fa-solid fa-shuffle text-xl animate-spin" x-show="distributing"></i>
@@ -3236,7 +3226,7 @@
                                             <div class="p-2 bg-white dark:bg-slate-900 rounded border border-slate-200/50 text-xs font-semibold flex flex-col sm:flex-row sm:justify-between sm:items-center gap-2">
                                                 <div class="flex flex-col gap-1 min-w-0">
                                                     <span x-text="item.teacherName"></span>
-                                                    <span class="text-[10px] text-yellow-600 bg-yellow-100 px-2 py-0.5 rounded font-bold w-fit">مراقب دور</span>
+                                                    <span class="flex items-center gap-2"><span class="text-[10px] text-yellow-600 bg-yellow-100 px-2 py-0.5 rounded font-bold w-fit">مراقب دور</span><button type="button" @click="removeRoleAssignment(item.id)" class="no-print text-[10px] text-rose-500 hover:text-rose-700 font-bold" title="حذف هذا التكليف"><i class="fa-solid fa-xmark"></i> حذف</button></span>
                                                 </div>
                                                 <select :value="item.teacherId" @change="updateAssignmentTeacher(item.id, $event.target.value)" class="no-print w-full sm:w-56 px-2 py-1.5 rounded-md border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-[11px] focus:outline-none focus:ring-1 focus:ring-primary-500">
                                                     <option value="">اختر المعلم المتاح</option>
@@ -3251,6 +3241,17 @@
                                             </div>
                                         </template>
                                         <div x-show="sec.floor.length === 0" class="text-xs text-slate-400 py-2">لا يوجد مراقب دور لهذه الفترة أو لم يتم التوزيع بعد.</div>
+                                        <div class="no-print pt-1">
+                                            <select @change="if ($event.target.value) { addManualRoleAssignment(getSelectedDailyDate(), sec.period, 'floor', $event.target.value); $event.target.value = ''; }" class="w-full px-2 py-1.5 rounded-md border border-dashed border-yellow-400 bg-yellow-50/40 dark:bg-slate-900 text-[11px] font-bold text-yellow-700 dark:text-yellow-300 focus:outline-none focus:ring-1 focus:ring-yellow-500">
+                                                <option value="">➕ إضافة مراقب دور يدويًا…</option>
+                                                <optgroup label="✅ المتاحون في هذه الفترة">
+                                                    <template x-for="o in getManualRoleOptions(getSelectedDailyDate(), sec.period).available" :key="'add-floor-a-' + sec.key + '-' + o.id"><option :value="o.id" x-text="o.label"></option></template>
+                                                </optgroup>
+                                                <optgroup label="⛔ المستثنون من المراقبة">
+                                                    <template x-for="o in getManualRoleOptions(getSelectedDailyDate(), sec.period).excluded" :key="'add-floor-x-' + sec.key + '-' + o.id"><option :value="o.id" x-text="o.label"></option></template>
+                                                </optgroup>
+                                            </select>
+                                        </div>
                                     </div>
                                 </div>
                                 <div class="border border-slate-200 dark:border-slate-700 rounded-xl p-4 bg-orange-50/20 dark:bg-orange-950/10">
@@ -3260,7 +3261,7 @@
                                             <div class="p-2 bg-white dark:bg-slate-900 rounded border border-slate-200/50 text-xs font-semibold flex flex-col sm:flex-row sm:justify-between sm:items-center gap-2">
                                                 <div class="flex flex-col gap-1 min-w-0">
                                                     <span x-text="item.teacherName"></span>
-                                                    <span class="text-[10px] text-orange-600 bg-orange-100 px-2 py-0.5 rounded font-bold w-fit">احتياط</span>
+                                                    <span class="flex items-center gap-2"><span class="text-[10px] text-orange-600 bg-orange-100 px-2 py-0.5 rounded font-bold w-fit">احتياط</span><button type="button" @click="removeRoleAssignment(item.id)" class="no-print text-[10px] text-rose-500 hover:text-rose-700 font-bold" title="حذف هذا التكليف"><i class="fa-solid fa-xmark"></i> حذف</button></span>
                                                 </div>
                                                 <select :value="item.teacherId" @change="updateAssignmentTeacher(item.id, $event.target.value)" class="no-print w-full sm:w-56 px-2 py-1.5 rounded-md border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-[11px] focus:outline-none focus:ring-1 focus:ring-primary-500">
                                                     <option value="">اختر المعلم المتاح</option>
@@ -3275,6 +3276,17 @@
                                             </div>
                                         </template>
                                         <div x-show="sec.backup.length === 0" class="text-xs text-slate-400 py-2">لا يوجد احتياطي لهذه الفترة أو لم يتم التوزيع بعد.</div>
+                                        <div class="no-print pt-1">
+                                            <select @change="if ($event.target.value) { addManualRoleAssignment(getSelectedDailyDate(), sec.period, 'backup', $event.target.value); $event.target.value = ''; }" class="w-full px-2 py-1.5 rounded-md border border-dashed border-orange-400 bg-orange-50/40 dark:bg-slate-900 text-[11px] font-bold text-orange-700 dark:text-orange-300 focus:outline-none focus:ring-1 focus:ring-orange-500">
+                                                <option value="">➕ إضافة احتياط يدويًا…</option>
+                                                <optgroup label="✅ المتاحون في هذه الفترة">
+                                                    <template x-for="o in getManualRoleOptions(getSelectedDailyDate(), sec.period).available" :key="'add-backup-a-' + sec.key + '-' + o.id"><option :value="o.id" x-text="o.label"></option></template>
+                                                </optgroup>
+                                                <optgroup label="⛔ المستثنون من المراقبة">
+                                                    <template x-for="o in getManualRoleOptions(getSelectedDailyDate(), sec.period).excluded" :key="'add-backup-x-' + sec.key + '-' + o.id"><option :value="o.id" x-text="o.label"></option></template>
+                                                </optgroup>
+                                            </select>
+                                        </div>
                                     </div>
                                 </div>
                             </div>
@@ -6109,7 +6121,7 @@
                         });
                         const isRestricted = (t, date) => restricted.has(t.id + '|' + date);
                         // خيار: السماح للمستثنين (تصحيح/متابعة) بمراقبة الدور والاحتياط فقط — لا يدخلون القاعات
-                        const allowExFB = !!settings.allowExcludedInFloorBackup;
+                        const allowExFB = false; // الإضافة اليدوية للمستثنين تتم من كشف المراقبة اليومية
                         const isRestrictedSlot = (t, slot) => isRestricted(t, slot.date) && !(allowExFB && slot && (slot.role === 'floor' || slot.role === 'backup'));
 
                         // كل فترة لها مراقب مستقل: الفترة الأولى معلم والفترة الثانية معلم آخر (لا يراقب معلم فترتين في اليوم)
@@ -6671,6 +6683,44 @@
                     return list;
                 },
 
+                // قائمة الإضافة اليدوية لمراقب الدور/الاحتياط: غير المكلّفين في نفس الفترة، ثم المستثنون مع السبب
+                getManualRoleOptions(date, period) {
+                    const out = { available: [], excluded: [] };
+                    if (!date) return out;
+                    const slotExamIds = new Set((this.exams || []).filter(e => e.date === date && String(e.period || '') === String(period || '')).map(e => String(e.id)));
+                    const dayExamIds = new Set((this.exams || []).filter(e => e.date === date).map(e => String(e.id)));
+                    const busySlot = new Set((this.assignments || []).filter(a => slotExamIds.has(String(a.examId))).map(a => String(a.teacherId)));
+                    const busyDay = new Set((this.assignments || []).filter(a => dayExamIds.has(String(a.examId))).map(a => String(a.teacherId)));
+                    (this.getAssignableTeachers() || []).forEach(t => {
+                        if (!t || !t.id || t.inControl || busySlot.has(String(t.id))) return;
+                        const label = t.name + (t.speciality ? ' - ' + t.speciality : '');
+                        const reasons = [];
+                        if ((this.subjectRestrictions || []).some(r => r.date === date && this.isSpecialityRestricted(t.speciality, r.speciality))) reasons.push('مستثنى للتصحيح');
+                        (this.teacherRestrictions || []).filter(r => r.date === date && String(r.teacherId) === String(t.id)).forEach(r => {
+                            const txt = String(r.reason || '').trim();
+                            reasons.push(/متابع/.test(txt) ? 'مستثنى للمتابعة' : (/تصحيح|تفريغ/.test(txt) ? 'مستثنى للتصحيح' : (txt ? 'مستثنى — ' + txt : 'مستثنى')));
+                        });
+                        if (reasons.length) out.excluded.push({ id: t.id, label: label + '  ⟵ ' + [...new Set(reasons)].join('، '), name: t.name });
+                        else { const busy = busyDay.has(String(t.id)); out.available.push({ id: t.id, label: label + (busy ? '  (مكلّف بفترة أخرى اليوم)' : ''), busy, days: (this.teacherStat(t.id).dates || new Set()).size, name: t.name }); }
+                    });
+                    out.available.sort((x, y) => (x.busy - y.busy) || (x.days - y.days) || String(x.name).localeCompare(String(y.name), 'ar'));
+                    out.excluded.sort((x, y) => String(x.name).localeCompare(String(y.name), 'ar'));
+                    return out;
+                },
+                addManualRoleAssignment(date, period, role, teacherId) {
+                    const t = (this.teachers || []).find(x => String(x.id) === String(teacherId));
+                    const ex = (this.exams || []).find(e => e.date === date && String(e.period || '') === String(period || ''));
+                    if (!t || !ex) return;
+                    this.assignments = [...(this.assignments || []), { id: Date.now() + Math.random(), examId: ex.id, classId: null, teacherId: t.id, teacherName: t.name || '', teacherPhone: t.phone || '', role, manual: true }];
+                    this.commitAssignmentChanges('تمت إضافة ' + (role === 'floor' ? 'مراقب الدور' : 'الاحتياط') + ': ' + t.name);
+                },
+                removeRoleAssignment(assignmentId) {
+                    const a = (this.assignments || []).find(x => String(x.id) === String(assignmentId));
+                    if (!a) return;
+                    if (!confirm('حذف ' + (a.teacherName || 'المعلم') + ' من ' + (a.role === 'floor' ? 'مراقبة الدور' : 'الاحتياط') + ' في هذه الفترة؟')) return;
+                    this.assignments = (this.assignments || []).filter(x => String(x.id) !== String(assignmentId));
+                    this.commitAssignmentChanges('تم حذف التكليف.');
+                },
                 getDailyRoleObserversForDay(date, role, maxCount) {
                     if (!date) return [];
                     const out = [];
