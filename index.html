@@ -2953,6 +2953,16 @@
                         </label>
                     </div>
 
+                    <div class="mt-4 p-4 rounded-xl bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 shadow-sm">
+                        <label class="flex items-start gap-3 cursor-pointer select-none">
+                            <input type="checkbox" x-model="smartSettings.allowExcludedInFloorBackup" @change="saveAppData(); runSmartDistribution(true)" class="mt-1 w-4 h-4 text-primary-600 border-slate-300 rounded focus:ring-primary-500">
+                            <div>
+                                <div class="text-sm font-extrabold text-slate-800 dark:text-white">السماح للمعلمين المستثنين بمراقبة الدور والاحتياط</div>
+                                <p class="text-[11px] text-slate-500 mt-1 leading-5">عند التفعيل يمكن للتوزيع الذكي إسناد مراقبة الدور أو الاحتياط للمعلمين المستثنين في ذلك اليوم (تصحيح أو متابعة أو استثناء خاص)، بينما لا يدخلون قاعات الاختبار. أعضاء الكنترول لا يدخلون التوزيع في كل الأحوال. بعد التغيير اضغط «تشغيل التوزيع الذكي».</p>
+                            </div>
+                        </label>
+                    </div>
+
                     <div class="mt-6 flex flex-col items-center justify-center border-t border-slate-200 dark:border-slate-600 pt-6">
                         <button @click="runSmartDistribution()" class="w-full sm:w-auto px-8 py-3 bg-gradient-to-r from-primary-600 to-emerald-500 hover:from-primary-700 hover:to-emerald-600 active:scale-95 text-white font-bold text-md rounded-xl shadow-lg shadow-primary-500/30 flex items-center justify-center gap-3 transition-all">
                             <i class="fa-solid fa-shuffle text-xl animate-spin" x-show="distributing"></i>
@@ -6087,6 +6097,9 @@
                             (this.subjectRestrictions || []).forEach(r => { if (r.date && this.isSpecialityRestricted(t.speciality, r.speciality)) restricted.add(t.id + '|' + r.date); });
                         });
                         const isRestricted = (t, date) => restricted.has(t.id + '|' + date);
+                        // خيار: السماح للمستثنين (تصحيح/متابعة) بمراقبة الدور والاحتياط فقط — لا يدخلون القاعات
+                        const allowExFB = !!settings.allowExcludedInFloorBackup;
+                        const isRestrictedSlot = (t, slot) => isRestricted(t, slot.date) && !(allowExFB && slot && (slot.role === 'floor' || slot.role === 'backup'));
 
                         // كل فترة لها مراقب مستقل: الفترة الأولى معلم والفترة الثانية معلم آخر (لا يراقب معلم فترتين في اليوم)
                         const committeeDays = new Map();
@@ -6182,7 +6195,7 @@
                         };
                         const canTake = (s, slot, strictDaily = true) => {
                             const t = s.t;
-                            if (isRestricted(t, slot.date)) return false;
+                            if (isRestrictedSlot(t, slot)) return false;
                             if (slot.periods.some(p => s.busy.has(slot.date + '|' + p))) return false;
                             if (s.daily.has(slot.date)) return false; // من عليه دور/احتياط في اليوم لا يأخذ غيره
                             if (slot.role !== 'observer' && strictDaily && s.days.has(slot.date)) return false;
@@ -6282,7 +6295,7 @@
                                             // تحقق التعارض بعد التبديل
                                             const lowConflict = [...low.busy.values()].some(v => v > 1);
                                             const highConflict = [...high.busy.values()].some(v => v > 1);
-                                            const badDaily = (low.daily.has(a.slot.date)) || (high.daily.has(b.slot.date)) || isRestricted(low.t, a.slot.date) || isRestricted(high.t, b.slot.date)
+                                            const badDaily = (low.daily.has(a.slot.date)) || (high.daily.has(b.slot.date)) || isRestrictedSlot(low.t, a.slot) || isRestrictedSlot(high.t, b.slot)
                                                 || (preventRepeat && ((low.committees.get(String(a.slot.classId)) || 0) > 1 || (high.committees.get(String(b.slot.classId)) || 0) > 1))
                                                 || (oneDutyPerDay.get(a.slot.date) && (low.days.get(a.slot.date) || 0) > 1) || (oneDutyPerDay.get(b.slot.date) && (high.days.get(b.slot.date) || 0) > 1);
                                             if (ok && !lowConflict && !highConflict && !badDaily && better()) { improved = true; break search; }
@@ -6296,7 +6309,7 @@
                                 const rolesGapOf = () => { let mx = -1e9, mn = 1e9; active.forEach(s => { const r = s.roles.floor + s.roles.backup; mx = Math.max(mx, r); mn = Math.min(mn, r); }); return active.length ? mx - mn : 0; };
                                 const rGap = rolesGapOf();
                                 const itemsOn = (s, date) => assigned.filter(x => x.s === s && x.slot.date === date);
-                                const validFor = (s, items) => items.every(x => !isRestricted(s.t, x.slot.date)
+                                const validFor = (s, items) => items.every(x => !isRestrictedSlot(s.t, x.slot)
                                     && !(x.slot.role === 'observer' && preventRepeat && (s.committees.get(String(x.slot.classId)) || 0) > 1));
                                 const swapDays = (A, B, dates) => {
                                     const moved = [];
@@ -6367,7 +6380,7 @@
                                             for (const hx of hi) {
                                                 const lx = lo.find(x => x.slot.date === hx.slot.date);
                                                 if (!lx || lx.slot.role === hx.slot.role && lx.slot.duration === hx.slot.duration) continue;
-                                                if (isRestricted(low.t, hx.slot.date) || isRestricted(high.t, lx.slot.date)) continue;
+                                                if (isRestrictedSlot(low.t, hx.slot) || isRestrictedSlot(high.t, lx.slot)) continue;
                                                 if (hx.slot.role === 'observer' && !ownOk(high, low, hx.slot)) continue;
                                                 if (lx.slot.role === 'observer' && !ownOk(low, high, lx.slot)) continue;
                                                 move(hx, low); move(lx, high);
@@ -6385,7 +6398,7 @@
                                             }
                                         }
                                         // 3) سلسلة: يوم من صاحب الأيام الأكثر ينتقل إلى معلم وسيط، ويوم آخر من الوسيط ينتقل إلى صاحب الأيام الأقل
-                                        const canGet = (to, from, item) => !isRestricted(to.t, item.slot.date) && (item.slot.role !== 'observer' || ownOk(from, to, item.slot)) && canTake(to, item.slot, true);
+                                        const canGet = (to, from, item) => !isRestrictedSlot(to.t, item.slot) && (item.slot.role !== 'observer' || ownOk(from, to, item.slot)) && canTake(to, item.slot, true);
                                         for (const a of hi) {
                                             for (const mid of active) {
                                                 if (mid === high || mid === low) continue;
@@ -6537,7 +6550,12 @@
                         });
                     });
 
+                    // الترتيب حسب ترتيب الصفوف واللجان كما هي مسجلة في «الصفوف واللجان»
+                    const classOrder = new Map((this.schoolClasses || []).map((c, i) => [String(c.id), i]));
                     return Array.from(rowsMap.values()).sort((a, b) => {
+                        const ia = classOrder.has(String(a.classId)) ? classOrder.get(String(a.classId)) : 1e6;
+                        const ib = classOrder.has(String(b.classId)) ? classOrder.get(String(b.classId)) : 1e6;
+                        if (ia !== ib) return ia - ib;
                         return String(a.committeeName || '').localeCompare(String(b.committeeName || ''), 'ar', { numeric: true });
                     }).map(row => ({
                         ...row,
@@ -6999,7 +7017,11 @@
                             className: cls ? cls.className : this.getClassName(classId),
                             committeeName: cls ? cls.committeeName : this.getCommitteeNameByClass(classId)
                         };
-                    }).sort((a, b) => String(a.committeeName || '').localeCompare(String(b.committeeName || ''), 'ar', { numeric: true }));
+                    }).sort((a, b) => {
+                        const order = new Map((this.schoolClasses || []).map((c, i) => [String(c.id), i]));
+                        const ia = order.has(String(a.classId)) ? order.get(String(a.classId)) : 1e6, ib = order.has(String(b.classId)) ? order.get(String(b.classId)) : 1e6;
+                        return ia - ib || String(a.committeeName || '').localeCompare(String(b.committeeName || ''), 'ar', { numeric: true });
+                    });
                 },
                 // تواريخ مراقبة المعلم في لجنة معينة بصيغة يوم/شهر (مرتبة)
                 getTeacherCommitteeDates(teacherId, classId) {
