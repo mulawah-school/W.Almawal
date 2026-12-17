@@ -3582,6 +3582,60 @@
                     </div>
                 </div>
 
+                <!-- جداول مراقبة المعلمين (جدول لكل معلم لجميع الأيام) -->
+                <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-3">
+                    <div>
+                        <h3 class="text-md font-bold text-slate-900 dark:text-white flex items-center gap-2"><i class="fa-solid fa-id-card text-primary-500"></i> جداول مراقبة المعلمين لجميع الأيام</h3>
+                        <p class="text-xs text-slate-500 mt-1">جدول مستقل لكل معلم: اليوم والتاريخ والفترة واللجنة والصف والمادة — للطباعة والتوزيع على المعلمين.</p>
+                    </div>
+                    <div class="no-print flex flex-wrap items-center gap-2">
+                        <select x-model="teacherScheduleSel" class="px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-xs font-bold min-w-[220px] focus:outline-none focus:ring-1 focus:ring-primary-500">
+                            <option value="">— اختر معلمًا للعرض —</option>
+                            <template x-for="t in getTeacherScheduleTeachers()" :key="'tsch-o-' + t.id"><option :value="String(t.id)" x-text="t.name + ' (' + t._n + ')'"></option></template>
+                        </select>
+                        <button type="button" @click="printTeacherSchedules(teacherScheduleSel)" :disabled="!teacherScheduleSel" class="px-3 py-2 rounded-xl bg-primary-600 hover:bg-primary-700 disabled:opacity-40 text-white text-xs font-bold inline-flex items-center gap-1.5"><i class="fa-solid fa-print"></i> طباعة جدول المعلم</button>
+                        <button type="button" @click="printTeacherSchedules('')" class="px-3 py-2 rounded-xl bg-slate-800 hover:bg-slate-900 text-white text-xs font-bold inline-flex items-center gap-1.5"><i class="fa-solid fa-print"></i> طباعة جداول جميع المعلمين</button>
+                    </div>
+                </div>
+                <div class="border border-slate-200 dark:border-slate-700 rounded-2xl overflow-hidden mb-8 bg-white dark:bg-slate-800">
+                    <template x-if="!teacherScheduleSel">
+                        <div class="text-center py-8 text-slate-400 text-xs">اختر معلمًا من القائمة لعرض جدوله، أو اطبع جداول جميع المعلمين مباشرة (كل معلم في بطاقة مستقلة قابلة للقص).</div>
+                    </template>
+                    <template x-if="teacherScheduleSel">
+                        <div class="overflow-x-auto">
+                            <table class="w-full text-right text-xs border-collapse">
+                                <thead class="bg-slate-50 dark:bg-slate-700/50 text-slate-700 dark:text-slate-300">
+                                    <tr>
+                                        <th class="px-3 py-2 border border-slate-200 dark:border-slate-700 text-center w-10">م</th>
+                                        <th class="px-3 py-2 border border-slate-200 dark:border-slate-700">اليوم</th>
+                                        <th class="px-3 py-2 border border-slate-200 dark:border-slate-700">التاريخ</th>
+                                        <th class="px-3 py-2 border border-slate-200 dark:border-slate-700">الفترة</th>
+                                        <th class="px-3 py-2 border border-slate-200 dark:border-slate-700">المهمة</th>
+                                        <th class="px-3 py-2 border border-slate-200 dark:border-slate-700">اللجنة</th>
+                                        <th class="px-3 py-2 border border-slate-200 dark:border-slate-700">الصف</th>
+                                        <th class="px-3 py-2 border border-slate-200 dark:border-slate-700">المادة</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    <template x-for="(r, i) in getTeacherDutySchedule(teacherScheduleSel)" :key="'tsch-r-' + r.key">
+                                        <tr class="hover:bg-slate-50/50">
+                                            <td class="px-3 py-2 border border-slate-200 dark:border-slate-700 text-center" x-text="i + 1"></td>
+                                            <td class="px-3 py-2 border border-slate-200 dark:border-slate-700 font-bold" x-text="r.dayName"></td>
+                                            <td class="px-3 py-2 border border-slate-200 dark:border-slate-700 font-mono" x-text="r.dateText"></td>
+                                            <td class="px-3 py-2 border border-slate-200 dark:border-slate-700" x-text="r.periodText"></td>
+                                            <td class="px-3 py-2 border border-slate-200 dark:border-slate-700 font-bold" :class="r.role === 'observer' ? 'text-emerald-700 dark:text-emerald-300' : (r.role === 'floor' ? 'text-yellow-700' : 'text-orange-700')" x-text="r.roleText"></td>
+                                            <td class="px-3 py-2 border border-slate-200 dark:border-slate-700 font-extrabold" x-text="r.committee"></td>
+                                            <td class="px-3 py-2 border border-slate-200 dark:border-slate-700" x-text="r.className"></td>
+                                            <td class="px-3 py-2 border border-slate-200 dark:border-slate-700" x-text="r.subject"></td>
+                                        </tr>
+                                    </template>
+                                    <tr x-show="getTeacherDutySchedule(teacherScheduleSel).length === 0"><td colspan="8" class="text-center py-6 text-slate-400">لا توجد مهام مراقبة لهذا المعلم.</td></tr>
+                                </tbody>
+                            </table>
+                        </div>
+                    </template>
+                </div>
+
                 <!-- Daily Available Unassigned Teachers Report -->
                 <div class="flex items-center justify-between gap-3 mb-3">
                 <h3 class="text-md font-bold text-slate-900 dark:text-white flex items-center gap-2">
@@ -3919,6 +3973,7 @@
                 distributing: false,
                 distributionSuccess: false,
                 selectedDailyExamId: null,
+                teacherScheduleSel: '',
                 draggedClassId: null,
                 dragOverClassId: null,
                 quickGradeSelection: [],
@@ -7519,6 +7574,93 @@
                     this.openSchoolPrint(this.schoolLetterheadHtml('ملخص إحصائية المراقبة', '') + `<table>${rows}</table>`, false);
                 },
 
+
+                // ===== جدول مراقبة كل معلم لجميع الأيام =====
+                getTeacherScheduleTeachers() {
+                    return (this.teachers || []).filter(t => t && t.name && !t.inControl)
+                        .map(t => ({ id: t.id, name: t.name, speciality: t.speciality || '', _n: this.getTeacherDutySchedule(t.id).length }))
+                        .sort((a, b) => String(a.name).localeCompare(String(b.name), 'ar'));
+                },
+                getTeacherDutySchedule(teacherId) {
+                    if (teacherId === '' || teacherId == null) return [];
+                    const exById = new Map((this.exams || []).map(e => [String(e.id), e]));
+                    const days = ['الأحد', 'الاثنين', 'الثلاثاء', 'الأربعاء', 'الخميس', 'الجمعة', 'السبت'];
+                    const seen = new Set(); const out = [];
+                    (this.assignments || []).forEach(a => {
+                        if (String(a.teacherId) !== String(teacherId)) return;
+                        const ex = exById.get(String(a.examId)); if (!ex || !ex.date) return;
+                        const role = a.role || 'observer';
+                        const period = String(ex.period || '');
+                        const key = [ex.date, period, role, role === 'observer' ? String(a.classId) : ''].join('|');
+                        if (seen.has(key)) return; seen.add(key);
+                        const slot = (this.exams || []).filter(e => e.date === ex.date && String(e.period || '') === period);
+                        const subjEx = role === 'observer' ? slot.filter(e => (e.selectedClasses || []).some(c => String(c) === String(a.classId))) : slot;
+                        const subjects = [...new Set((subjEx.length ? subjEx : [ex]).map(e => e.subject).filter(Boolean))];
+                        const m = String(ex.date).match(/^(\d{4})-(\d{1,2})-(\d{1,2})/);
+                        const dObj = m ? new Date(+m[1], +m[2] - 1, +m[3]) : new Date(ex.date);
+                        let periodLabel = '';
+                        try { periodLabel = this.getPeriodLabel(ex.date, period); } catch (e) {}
+                        let startText = '';
+                        try { startText = this.getExamStartTimeText(period) || ''; } catch (e) {}
+                        out.push({
+                            key, role, date: ex.date, period,
+                            rank: (this.periodRank ? this.periodRank(period) : 0),
+                            dayName: days[dObj.getDay()] || '',
+                            dateText: m ? (+m[3]) + '/' + (+m[2]) + '/' + m[1] : String(ex.date),
+                            periodText: [periodLabel, startText ? '(' + startText + ')' : ''].filter(Boolean).join(' '),
+                            roleText: role === 'floor' ? 'مراقب دور' : (role === 'backup' ? 'احتياط' : 'مراقب لجنة'),
+                            committee: role === 'observer' ? (this.getCommitteeNameByClass(a.classId) || '') : '—',
+                            className: role === 'observer' ? (this.getClassName(a.classId) || '') : '—',
+                            subject: subjects.join('، ')
+                        });
+                    });
+                    return out.sort((x, y) => (x.date < y.date ? -1 : x.date > y.date ? 1 : 0) || (x.rank - y.rank));
+                },
+                printTeacherSchedules(onlyTeacherId) {
+                    const esc = (v) => String(v == null ? '' : v).replace(/[&<>"]/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[ch]));
+                    const st = this.schoolSettings || {};
+                    const term = (typeof window.__getExamTerm === 'function') ? (window.__getExamTerm() || {}) : {};
+                    const termText = term && term.semester ? 'امتحانات الفصل الدراسي ' + term.semester + (term.round ? ' — الدور ' + term.round : '') + (term.year ? ' — ' + term.year : '') : '';
+                    const head = this.controlHeadTeacher ? this.controlHeadTeacher.name : '';
+                    const logo = st.logoDataUrl ? `<img src="${st.logoDataUrl}" class="lg">` : '';
+                    let list = (this.teachers || []).filter(t => t && t.name && !t.inControl);
+                    if (onlyTeacherId) list = list.filter(t => String(t.id) === String(onlyTeacherId));
+                    list = list.slice().sort((a, b) => String(a.name).localeCompare(String(b.name), 'ar'))
+                        .map(t => ({ t, rows: this.getTeacherDutySchedule(t.id) }))
+                        .filter(x => onlyTeacherId || x.rows.length);
+                    if (!list.length) { this.showToast('لا توجد جداول مراقبة للطباعة. شغّل التوزيع أولًا.', 'error'); return; }
+                    const cards = list.map(({ t, rows }) => {
+                        const nDays = new Set(rows.map(r => r.date)).size;
+                        const body = rows.length ? rows.map((r, i) => `<tr><td>${i + 1}</td><td><b>${esc(r.dayName)}</b></td><td>${esc(r.dateText)}</td><td>${esc(r.periodText)}</td><td class="rl ${r.role}">${esc(r.roleText)}</td><td><b>${esc(r.committee)}</b></td><td>${esc(r.className)}</td><td>${esc(r.subject)}</td></tr>`).join('')
+                            : `<tr><td colspan="8">لا توجد مهام مراقبة</td></tr>`;
+                        return `<div class="card">
+                            <div class="hd"><div class="sd">سلطنة عُمان<br>${esc(st.ministry || 'وزارة التعليم')}<br>${esc(st.schoolName || '')}</div>${logo}<div class="sd l">${esc(termText)}</div></div>
+                            <div class="tt">جدول المراقبة للمعلم/ـة: <span>${esc(t.name)}</span></div>
+                            <div class="sb">${esc(t.speciality || '')}${t.speciality ? ' — ' : ''}عدد أيام المراقبة: <b>${nDays}</b> — عدد المهام: <b>${rows.length}</b></div>
+                            <table><thead><tr><th>م</th><th>اليوم</th><th>التاريخ</th><th>الفترة</th><th>المهمة</th><th>اللجنة</th><th>الصف</th><th>المادة</th></tr></thead><tbody>${body}</tbody></table>
+                            <div class="ft"><span>يُرجى الحضور قبل بدء الاختبار بـ 15 دقيقة.</span><span>رئيس الكنترول: ${esc(head)} ............</span></div>
+                        </div>`;
+                    }).join('');
+                    const w = window.open('', '_blank');
+                    if (!w) { this.showToast('تعذر فتح نافذة الطباعة. يرجى السماح بالنوافذ المنبثقة.', 'error'); return; }
+                    w.document.write(`<!DOCTYPE html><html lang="ar" dir="rtl"><head><meta charset="UTF-8"><title>جداول مراقبة المعلمين</title><style>
+                        @page{size:A4 portrait;margin:8mm;}
+                        body{font-family:Tahoma,Arial,sans-serif;direction:rtl;color:#111827;margin:0;-webkit-print-color-adjust:exact;print-color-adjust:exact;}
+                        .card{break-inside:avoid;page-break-inside:avoid;border:1.5px solid #1e3a8a;border-radius:8px;padding:8px 10px;margin:0 0 7mm;position:relative;}
+                        .card:after{content:'✂';position:absolute;bottom:-5.6mm;left:6px;font-size:11px;color:#94a3b8;}
+                        .hd{display:flex;justify-content:space-between;align-items:center;border-bottom:1.5px solid #1e3a8a;padding-bottom:4px;margin-bottom:4px;}
+                        .sd{font-size:10px;font-weight:700;line-height:1.5;} .sd.l{text-align:left;max-width:45%;} .lg{height:40px;object-fit:contain;}
+                        .tt{text-align:center;font-size:14px;font-weight:800;color:#1e3a8a;margin:3px 0 1px;} .tt span{color:#111827;}
+                        .sb{text-align:center;font-size:10.5px;color:#475569;margin-bottom:5px;}
+                        table{width:100%;border-collapse:collapse;font-size:11px;}
+                        th,td{border:1px solid #334155;padding:3px 4px;text-align:center;vertical-align:middle;}
+                        th{background:#e2e8f0;font-weight:800;}
+                        td.rl.observer{color:#047857;font-weight:800;} td.rl.floor{color:#a16207;font-weight:800;} td.rl.backup{color:#c2410c;font-weight:800;}
+                        .ft{display:flex;justify-content:space-between;margin-top:5px;font-size:10.5px;font-weight:700;}
+                        .cut{border-top:1px dashed #94a3b8;margin:0 0 7mm;}
+                    </style></head><body>${cards}<script>setTimeout(function(){window.focus();window.print();},400);<\/script></body></html>`);
+                    w.document.close();
+                },
                 printTeacherDutySummary() {
                     // كشف عام: كل اللجان في كل صفحة، والمعلمون موزعون على صفحتين (A4 أفقي) لوضوح أكبر
                     const esc = (v) => String(v == null ? '' : v).replace(/[&<>"]/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[ch]));
@@ -7980,7 +8122,7 @@ window.__gradeKeyOf = function(v) {
 </script>
 <script>
 /* تحديث تلقائي للبرنامج: كل جهاز يتأكد أنه يعمل بآخر نسخة مرفوعة، وإلا يحدّث نفسه بعد حفظ التعديلات */
-window.__APP_BUILD = "2026-12-16b";
+window.__APP_BUILD = "2026-12-17a";
 (function(){
   if (location.protocol === 'file:' || window.__OFFLINE_SNAPSHOT) return;
   var busy = function(){ var a = window.monitoringDistributionApp; return (a && (a.cloudSaveTimer || a.isLoadingCloudData)) || (Date.now() - (window.__controlLastLocalEdit || 0) < 15000); };
