@@ -3212,9 +3212,16 @@
                                                                     </select>
                                                                     <select @change="swapAssignmentTeachers(as.id, $event.target.value); $event.target.value = ''" class="w-full px-2 py-1.5 rounded-md border border-amber-200 dark:border-amber-800 bg-amber-50 dark:bg-amber-950/30 text-[11px] focus:outline-none focus:ring-1 focus:ring-amber-500">
                                                                         <option value="">تبديل مع قاعة أخرى</option>
-                                                                        <template x-for="target in getSwapTargetsForAssignment(as.id)" :key="'swap-observer-' + as.id + '-' + target.id">
-                                                                            <option :value="target.id" x-text="target.label"></option>
-                                                                        </template>
+                                                                        <optgroup label="🔁 قاعات نفس الفترة">
+                                                                            <template x-for="target in getSwapTargetsForAssignment(as.id).filter(t => t.samePeriod)" :key="'swap-observer-' + as.id + '-' + target.id">
+                                                                                <option :value="target.id" x-text="target.label"></option>
+                                                                            </template>
+                                                                        </optgroup>
+                                                                        <optgroup label="🕐 قاعات الفترة الأخرى (نفس اليوم)">
+                                                                            <template x-for="target in getSwapTargetsForAssignment(as.id).filter(t => !t.samePeriod)" :key="'swap-observer-x-' + as.id + '-' + target.id">
+                                                                                <option :value="target.id" x-text="target.periodLabel + ' — ' + target.label"></option>
+                                                                            </template>
+                                                                        </optgroup>
                                                                     </select>
                                                                 </div>
                                                             </template>
@@ -6985,21 +6992,46 @@
                 getSwapTargetsForAssignment(assignmentId) {
                     const current = this.getAssignmentById(assignmentId);
                     if (!current) return [];
+                    const curEx = this.getExamForAssignment(current);
+                    if (!curEx) return [];
                     return (this.assignments || [])
-                        .filter(a => a && String(a.id) !== String(assignmentId) && a.role === 'observer' && this.isSameExamSlot(a, current))
+                        .filter(a => {
+                            if (!a || String(a.id) === String(assignmentId) || a.role !== 'observer') return false;
+                            if (this.isSameExamSlot(a, current)) return true;
+                            const ex = this.getExamForAssignment(a);
+                            // قاعات الفترة الأخرى في نفس اليوم (الأولى ↔ الثانية) بشرط ألا يحدث تعارض
+                            return !!(ex && ex.date && ex.date === curEx.date && String(a.teacherId) !== String(current.teacherId) && !this.crossPeriodSwapConflict(current, a));
+                        })
                         .map(a => {
                             const teacher = (this.teachers || []).find(t => String(t.id) === String(a.teacherId));
                             const classRow = (this.schoolClasses || []).find(c => String(c.id) === String(a.classId));
                             const exam = this.getExamForAssignment(a);
+                            const samePeriod = this.isSameExamSlot(a, current);
+                            let pLabel = '';
+                            if (!samePeriod) { try { pLabel = this.getPeriodLabel(exam.date, exam.period) || exam.period; } catch (e) { pLabel = exam?.period || ''; } }
                             return {
                                 id: a.id,
+                                samePeriod,
+                                periodLabel: pLabel,
                                 teacherName: teacher?.name || a.teacherName || 'غير محدد',
                                 committeeName: classRow?.committeeName || a.committeeName || classRow?.className || '',
                                 subject: exam?.subject || '',
                                 label: `قاعة ${classRow?.committeeName || a.committeeName || classRow?.className || ''} - ${teacher?.name || a.teacherName || 'غير محدد'}${exam?.subject ? ' - ' + exam.subject : ''}`
                             };
                         })
-                        .sort((a, b) => String(a.label || '').localeCompare(String(b.label || ''), 'ar', { numeric: true }));
+                        .sort((a, b) => (a.samePeriod === b.samePeriod ? 0 : (a.samePeriod ? -1 : 1)) || String(a.label || '').localeCompare(String(b.label || ''), 'ar', { numeric: true }));
+                },
+                // هل يسبب تبديل مراقبَين من فترتين مختلفتين (نفس اليوم) تعارضًا؟
+                crossPeriodSwapConflict(first, second) {
+                    const exA = this.getExamForAssignment(first), exB = this.getExamForAssignment(second);
+                    if (!exA || !exB || exA.date !== exB.date) return true;
+                    const skip = new Set([String(first.id), String(second.id)]);
+                    const busyIn = (teacherId, ex) => (this.assignments || []).some(x => {
+                        if (!x || skip.has(String(x.id)) || String(x.teacherId) !== String(teacherId)) return false;
+                        const e = this.getExamForAssignment(x);
+                        return e && e.date === ex.date && String(e.period || '') === String(ex.period || '');
+                    });
+                    return busyIn(first.teacherId, exB) || busyIn(second.teacherId, exA);
                 },
                 commitAssignmentChanges(message) {
                     window.__smDataVersion = (window.__smDataVersion || 0) + 1;
@@ -7098,9 +7130,17 @@
                     const first = this.getAssignmentById(assignmentId);
                     const second = this.getAssignmentById(targetAssignmentId);
                     if (!first || !second || String(first.id) === String(second.id)) return;
-                    if (!this.isSameExamSlot(first, second)) {
-                        this.showToast('التبديل متاح فقط بين قاعات نفس التاريخ والفترة.', 'error');
-                        return;
+                    const crossPeriod = !this.isSameExamSlot(first, second);
+                    if (crossPeriod) {
+                        const exA = this.getExamForAssignment(first), exB = this.getExamForAssignment(second);
+                        if (!exA || !exB || exA.date !== exB.date) {
+                            this.showToast('التبديل متاح فقط بين قاعات نفس اليوم.', 'error');
+                            return;
+                        }
+                        if (this.crossPeriodSwapConflict(first, second)) {
+                            this.showToast('لا يمكن التبديل: أحد المعلمَين مكلّف بمهمة أخرى في الفترة المقابلة.', 'error');
+                            return;
+                        }
                     }
                     const firstTeacher = {
                         teacherId: first.teacherId,
@@ -7115,7 +7155,7 @@
                     second.teacherId = firstTeacher.teacherId;
                     second.teacherName = firstTeacher.teacherName || '';
                     second.teacherPhone = firstTeacher.teacherPhone || '';
-                    this.commitAssignmentChanges('تم تبديل المراقبين بين القاعتين وتحديث الإحصائيات والكنترول.');
+                    this.commitAssignmentChanges(crossPeriod ? 'تم تبديل المراقبَين بين الفترتين وتحديث الإحصائيات والكنترول.' : 'تم تبديل المراقبين بين القاعتين وتحديث الإحصائيات والكنترول.');
                 },
 
                 // فهرس سريع لإحصائيات المعلمين (يُبنى مرة واحدة ويتجدد عند تغيّر البيانات)
@@ -8177,7 +8217,7 @@ window.__gradeKeyOf = function(v) {
 </script>
 <script>
 /* تحديث تلقائي للبرنامج: كل جهاز يتأكد أنه يعمل بآخر نسخة مرفوعة، وإلا يحدّث نفسه بعد حفظ التعديلات */
-window.__APP_BUILD = "2026-12-17c";
+window.__APP_BUILD = "2026-12-18a";
 (function(){
   if (location.protocol === 'file:' || window.__OFFLINE_SNAPSHOT) return;
   var busy = function(){ var a = window.monitoringDistributionApp; return (a && (a.cloudSaveTimer || a.isLoadingCloudData)) || (Date.now() - (window.__controlLastLocalEdit || 0) < 15000); };
