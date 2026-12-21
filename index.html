@@ -3,6 +3,30 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <script>
+    /* حماية من امتلاء ذاكرة المتصفح (خصوصًا في الهواتف): عند الامتلاء تُحذف النسخ المحلية القديمة (موجودة في السحابة)، وإن بقيت ممتلئة يُتجاوز الحفظ المحلي بدل توقف الصفحة */
+    (function(){try{
+      var P=Storage.prototype; if(P.__smSafe) return; P.__smSafe=true; var orig=P.setItem;
+      var CACHE=/^(exam_signatures_|exam_signature_deletes_|exam_sessions_|exam_envelopes_|exam_daily_notes_|exam_proctoring_extra_|exam_second_period_proctoring_|exam_individual_absentee_|exam_violation|exam_monitoring_followup_|exam_receiving|sm_rescue_|sm_backup_)/;
+      function isQuota(e){return !!e&&(e.name==='QuotaExceededError'||e.name==='NS_ERROR_DOM_QUOTA_REACHED'||e.code===22||e.code===1014||/quota/i.test(String(e.message||'')));}
+      function dateOf(k){var m=String(k).match(/(\d{4}-\d{2}-\d{2})/);return m?m[1]:'';}
+      P.setItem=function(k,v){
+        try{return orig.call(this,k,v);}catch(e){
+          if(!isQuota(e)) throw e;
+          var st=this, keep=dateOf(k), list=[];
+          try{for(var i=0;i<st.length;i++){var kk=st.key(i); if(kk!==k&&CACHE.test(kk)) list.push({k:kk,d:dateOf(kk),n:(st.getItem(kk)||'').length});}}catch(_){}
+          // أولًا: بيانات الأيام الأخرى (الأكبر أولًا)، ثم نسخ اليوم نفسه
+          list.sort(function(a,b){var ao=(a.d&&a.d!==keep)?0:1, bo=(b.d&&b.d!==keep)?0:1; return ao-bo||b.n-a.n;});
+          for(var j=0;j<list.length;j++){
+            try{st.removeItem(list[j].k);}catch(_){}
+            try{return orig.call(st,k,v);}catch(e2){if(!isQuota(e2)) throw e2;}
+          }
+          try{console.warn('[storage] الذاكرة المحلية ممتلئة، تم تجاوز الحفظ المحلي لـ',k);}catch(_){}
+          return;
+        }
+      };
+    }catch(e){}})();
+    </script>
     <title>نظام الكنترول والمراقب الذكي</title>
     <!-- Tailwind CSS للتحكم الكامل بالتنسيق والألوان -->
     <script src="https://cdn.tailwindcss.com"></script>
@@ -8252,7 +8276,7 @@ window.__gradeKeyOf = function(v) {
   window.__smIdleLockNow = lock;
 })();
 /* تحديث تلقائي للبرنامج: كل جهاز يتأكد أنه يعمل بآخر نسخة مرفوعة، وإلا يحدّث نفسه بعد حفظ التعديلات */
-window.__APP_BUILD = "2026-12-20h";
+window.__APP_BUILD = "2026-12-21a";
 (function(){
   if (location.protocol === 'file:' || window.__OFFLINE_SNAPSHOT) return;
   var busy = function(){ var a = window.monitoringDistributionApp; return (a && (a.cloudSaveTimer || a.isLoadingCloudData)) || (Date.now() - (window.__controlLastLocalEdit || 0) < 15000); };
